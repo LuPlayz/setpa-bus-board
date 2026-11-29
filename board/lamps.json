@@ -1,0 +1,1865 @@
+{
+ "sheet_in": [
+  24.0,
+  30.0
+ ],
+ "hole_diameter_mm": 12,
+ "lamps": [
+  {
+   "x_in": 2.75,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 0,
+   "row": 0,
+   "name": "BROAD & WASHINGTON"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 1,
+   "row": 0,
+   "name": "13TH & WASHINGTON"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 2,
+   "row": 0,
+   "name": "12TH & WASHINGTON"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 3,
+   "row": 0,
+   "name": "11TH & WASHINGTON"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 4,
+   "row": 0,
+   "name": "10TH & WASHINGTON"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 5,
+   "row": 0,
+   "name": "9TH & WASHINGTON"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 6,
+   "row": 0,
+   "name": "8TH & WASHINGTON"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 7,
+   "row": 0,
+   "name": "7TH & WASHINGTON"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 8,
+   "row": 0,
+   "name": "6TH & WASHINGTON"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 9,
+   "row": 0,
+   "name": "5TH & WASHINGTON"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 10,
+   "row": 0,
+   "name": "4TH & WASHINGTON"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 11,
+   "row": 0,
+   "name": "3RD & WASHINGTON"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 12,
+   "row": 0,
+   "name": "2ND & WASHINGTON"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 3.3,
+   "role": "street",
+   "col": 13,
+   "row": 0,
+   "name": "FRONT & WASHINGTON"
+  },
+  {
+   "x_in": 2.75,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 0,
+   "row": 1,
+   "name": "BROAD & ELLSWORTH"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 1,
+   "row": 1,
+   "name": "13TH & ELLSWORTH"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 2,
+   "row": 1,
+   "name": "12TH & ELLSWORTH"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 3,
+   "row": 1,
+   "name": "11TH & ELLSWORTH"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 4,
+   "row": 1,
+   "name": "10TH & ELLSWORTH"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 5,
+   "row": 1,
+   "name": "9TH & ELLSWORTH"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 6,
+   "row": 1,
+   "name": "8TH & ELLSWORTH"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 7,
+   "row": 1,
+   "name": "7TH & ELLSWORTH"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 8,
+   "row": 1,
+   "name": "6TH & ELLSWORTH"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 9,
+   "row": 1,
+   "name": "5TH & ELLSWORTH"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 10,
+   "row": 1,
+   "name": "4TH & ELLSWORTH"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 11,
+   "row": 1,
+   "name": "3RD & ELLSWORTH"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 12,
+   "row": 1,
+   "name": "2ND & ELLSWORTH"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 4.8,
+   "role": "street",
+   "col": 13,
+   "row": 1,
+   "name": "FRONT & ELLSWORTH"
+  },
+  {
+   "x_in": 2.75,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 0,
+   "row": 2,
+   "name": "BROAD & FEDERAL"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 1,
+   "row": 2,
+   "name": "13TH & FEDERAL"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 2,
+   "row": 2,
+   "name": "12TH & FEDERAL"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 3,
+   "row": 2,
+   "name": "11TH & FEDERAL"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 4,
+   "row": 2,
+   "name": "10TH & FEDERAL"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 5,
+   "row": 2,
+   "name": "9TH & FEDERAL"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 6,
+   "row": 2,
+   "name": "8TH & FEDERAL"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 7,
+   "row": 2,
+   "name": "7TH & FEDERAL"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 8,
+   "row": 2,
+   "name": "6TH & FEDERAL"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 9,
+   "row": 2,
+   "name": "5TH & FEDERAL"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 10,
+   "row": 2,
+   "name": "4TH & FEDERAL"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 11,
+   "row": 2,
+   "name": "3RD & FEDERAL"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 12,
+   "row": 2,
+   "name": "2ND & FEDERAL"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 6.3,
+   "role": "street",
+   "col": 13,
+   "row": 2,
+   "name": "FRONT & FEDERAL"
+  },
+  {
+   "x_in": 2.75,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 0,
+   "row": 3,
+   "name": "BROAD & WHARTON"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 1,
+   "row": 3,
+   "name": "13TH & WHARTON"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 2,
+   "row": 3,
+   "name": "12TH & WHARTON"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 3,
+   "row": 3,
+   "name": "11TH & WHARTON"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 4,
+   "row": 3,
+   "name": "10TH & WHARTON"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 5,
+   "row": 3,
+   "name": "9TH & WHARTON"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 6,
+   "row": 3,
+   "name": "8TH & WHARTON"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 7,
+   "row": 3,
+   "name": "7TH & WHARTON"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 8,
+   "row": 3,
+   "name": "6TH & WHARTON"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 9,
+   "row": 3,
+   "name": "5TH & WHARTON"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 10,
+   "row": 3,
+   "name": "4TH & WHARTON"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 11,
+   "row": 3,
+   "name": "3RD & WHARTON"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 12,
+   "row": 3,
+   "name": "2ND & WHARTON"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 7.8,
+   "role": "street",
+   "col": 13,
+   "row": 3,
+   "name": "FRONT & WHARTON"
+  },
+  {
+   "x_in": 2.75,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 0,
+   "row": 4,
+   "name": "BROAD & REED"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 1,
+   "row": 4,
+   "name": "13TH & REED"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 2,
+   "row": 4,
+   "name": "12TH & REED"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 3,
+   "row": 4,
+   "name": "11TH & REED"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 4,
+   "row": 4,
+   "name": "10TH & REED"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 5,
+   "row": 4,
+   "name": "9TH & REED"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 6,
+   "row": 4,
+   "name": "8TH & REED"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 7,
+   "row": 4,
+   "name": "7TH & REED"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 8,
+   "row": 4,
+   "name": "6TH & REED"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 9,
+   "row": 4,
+   "name": "5TH & REED"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 10,
+   "row": 4,
+   "name": "4TH & REED"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 11,
+   "row": 4,
+   "name": "3RD & REED"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 12,
+   "row": 4,
+   "name": "2ND & REED"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 9.3,
+   "role": "street",
+   "col": 13,
+   "row": 4,
+   "name": "FRONT & REED"
+  },
+  {
+   "x_in": 2.75,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 0,
+   "row": 5,
+   "name": "BROAD & DICKINSON"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 1,
+   "row": 5,
+   "name": "13TH & DICKINSON"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 2,
+   "row": 5,
+   "name": "12TH & DICKINSON"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 3,
+   "row": 5,
+   "name": "11TH & DICKINSON"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 4,
+   "row": 5,
+   "name": "10TH & DICKINSON"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 5,
+   "row": 5,
+   "name": "9TH & DICKINSON"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 6,
+   "row": 5,
+   "name": "8TH & DICKINSON"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 7,
+   "row": 5,
+   "name": "7TH & DICKINSON"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 8,
+   "row": 5,
+   "name": "6TH & DICKINSON"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 9,
+   "row": 5,
+   "name": "5TH & DICKINSON"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 10,
+   "row": 5,
+   "name": "4TH & DICKINSON"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 11,
+   "row": 5,
+   "name": "3RD & DICKINSON"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 12,
+   "row": 5,
+   "name": "2ND & DICKINSON"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 10.8,
+   "role": "street",
+   "col": 13,
+   "row": 5,
+   "name": "FRONT & DICKINSON"
+  },
+  {
+   "x_in": 2.75,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 0,
+   "row": 6,
+   "name": "BROAD & TASKER"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 1,
+   "row": 6,
+   "name": "13TH & TASKER"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 2,
+   "row": 6,
+   "name": "12TH & TASKER"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 3,
+   "row": 6,
+   "name": "11TH & TASKER"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 4,
+   "row": 6,
+   "name": "10TH & TASKER"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 5,
+   "row": 6,
+   "name": "9TH & TASKER"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 6,
+   "row": 6,
+   "name": "8TH & TASKER"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 7,
+   "row": 6,
+   "name": "7TH & TASKER"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 8,
+   "row": 6,
+   "name": "6TH & TASKER"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 9,
+   "row": 6,
+   "name": "5TH & TASKER"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 10,
+   "row": 6,
+   "name": "4TH & TASKER"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 11,
+   "row": 6,
+   "name": "3RD & TASKER"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 12,
+   "row": 6,
+   "name": "2ND & TASKER"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 13,
+   "row": 6,
+   "name": "FRONT & TASKER"
+  },
+  {
+   "x_in": 2.75,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 0,
+   "row": 7,
+   "name": "BROAD & MORRIS"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 1,
+   "row": 7,
+   "name": "13TH & MORRIS"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 2,
+   "row": 7,
+   "name": "12TH & MORRIS"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 3,
+   "row": 7,
+   "name": "11TH & MORRIS"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 4,
+   "row": 7,
+   "name": "10TH & MORRIS"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 5,
+   "row": 7,
+   "name": "9TH & MORRIS"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 6,
+   "row": 7,
+   "name": "8TH & MORRIS"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 7,
+   "row": 7,
+   "name": "7TH & MORRIS"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 8,
+   "row": 7,
+   "name": "6TH & MORRIS"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 9,
+   "row": 7,
+   "name": "5TH & MORRIS"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 10,
+   "row": 7,
+   "name": "4TH & MORRIS"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 11,
+   "row": 7,
+   "name": "3RD & MORRIS"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 12,
+   "row": 7,
+   "name": "2ND & MORRIS"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 13,
+   "row": 7,
+   "name": "FRONT & MORRIS"
+  },
+  {
+   "x_in": 2.75,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 0,
+   "row": 8,
+   "name": "BROAD & MOORE"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 1,
+   "row": 8,
+   "name": "13TH & MOORE"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 2,
+   "row": 8,
+   "name": "12TH & MOORE"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 3,
+   "row": 8,
+   "name": "11TH & MOORE"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 4,
+   "row": 8,
+   "name": "10TH & MOORE"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 5,
+   "row": 8,
+   "name": "9TH & MOORE"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 6,
+   "row": 8,
+   "name": "8TH & MOORE"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 7,
+   "row": 8,
+   "name": "7TH & MOORE"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 8,
+   "row": 8,
+   "name": "6TH & MOORE"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 9,
+   "row": 8,
+   "name": "5TH & MOORE"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 10,
+   "row": 8,
+   "name": "4TH & MOORE"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 11,
+   "row": 8,
+   "name": "3RD & MOORE"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 12,
+   "row": 8,
+   "name": "2ND & MOORE"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 13,
+   "row": 8,
+   "name": "FRONT & MOORE"
+  },
+  {
+   "x_in": 2.75,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 0,
+   "row": 9,
+   "name": "BROAD & MIFFLIN"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 1,
+   "row": 9,
+   "name": "13TH & MIFFLIN"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 2,
+   "row": 9,
+   "name": "12TH & MIFFLIN"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 3,
+   "row": 9,
+   "name": "11TH & MIFFLIN"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 4,
+   "row": 9,
+   "name": "10TH & MIFFLIN"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 5,
+   "row": 9,
+   "name": "9TH & MIFFLIN"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 6,
+   "row": 9,
+   "name": "8TH & MIFFLIN"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 7,
+   "row": 9,
+   "name": "7TH & MIFFLIN"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 8,
+   "row": 9,
+   "name": "6TH & MIFFLIN"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 9,
+   "row": 9,
+   "name": "5TH & MIFFLIN"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 10,
+   "row": 9,
+   "name": "4TH & MIFFLIN"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 11,
+   "row": 9,
+   "name": "3RD & MIFFLIN"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 12,
+   "row": 9,
+   "name": "2ND & MIFFLIN"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 13,
+   "row": 9,
+   "name": "FRONT & MIFFLIN"
+  },
+  {
+   "x_in": 2.75,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 0,
+   "row": 10,
+   "name": "BROAD & McKEAN"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 1,
+   "row": 10,
+   "name": "13TH & McKEAN"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 2,
+   "row": 10,
+   "name": "12TH & McKEAN"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 3,
+   "row": 10,
+   "name": "11TH & McKEAN"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 4,
+   "row": 10,
+   "name": "10TH & McKEAN"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 5,
+   "row": 10,
+   "name": "9TH & McKEAN"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 6,
+   "row": 10,
+   "name": "8TH & McKEAN"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 7,
+   "row": 10,
+   "name": "7TH & McKEAN"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 8,
+   "row": 10,
+   "name": "6TH & McKEAN"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 9,
+   "row": 10,
+   "name": "5TH & McKEAN"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 10,
+   "row": 10,
+   "name": "4TH & McKEAN"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 11,
+   "row": 10,
+   "name": "3RD & McKEAN"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 12,
+   "row": 10,
+   "name": "2ND & McKEAN"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 18.3,
+   "role": "street",
+   "col": 13,
+   "row": 10,
+   "name": "FRONT & McKEAN"
+  },
+  {
+   "x_in": 2.75,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 0,
+   "row": 11,
+   "name": "BROAD & SNYDER"
+  },
+  {
+   "x_in": 4.25,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 1,
+   "row": 11,
+   "name": "13TH & SNYDER"
+  },
+  {
+   "x_in": 5.75,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 2,
+   "row": 11,
+   "name": "12TH & SNYDER"
+  },
+  {
+   "x_in": 7.25,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 3,
+   "row": 11,
+   "name": "11TH & SNYDER"
+  },
+  {
+   "x_in": 8.75,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 4,
+   "row": 11,
+   "name": "10TH & SNYDER"
+  },
+  {
+   "x_in": 10.25,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 5,
+   "row": 11,
+   "name": "9TH & SNYDER"
+  },
+  {
+   "x_in": 11.75,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 6,
+   "row": 11,
+   "name": "8TH & SNYDER"
+  },
+  {
+   "x_in": 13.25,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 7,
+   "row": 11,
+   "name": "7TH & SNYDER"
+  },
+  {
+   "x_in": 14.75,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 8,
+   "row": 11,
+   "name": "6TH & SNYDER"
+  },
+  {
+   "x_in": 16.25,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 9,
+   "row": 11,
+   "name": "5TH & SNYDER"
+  },
+  {
+   "x_in": 17.75,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 10,
+   "row": 11,
+   "name": "4TH & SNYDER"
+  },
+  {
+   "x_in": 19.25,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 11,
+   "row": 11,
+   "name": "3RD & SNYDER"
+  },
+  {
+   "x_in": 20.75,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 12,
+   "row": 11,
+   "name": "2ND & SNYDER"
+  },
+  {
+   "x_in": 22.25,
+   "y_in": 19.8,
+   "role": "street",
+   "col": 13,
+   "row": 11,
+   "name": "FRONT & SNYDER"
+  },
+  {
+   "x_in": 18.5,
+   "y_in": 12.3,
+   "role": "street",
+   "col": 10.5,
+   "row": 6,
+   "name": "MOYAMENSING & TASKER"
+  },
+  {
+   "x_in": 18.5,
+   "y_in": 13.8,
+   "role": "street",
+   "col": 10.5,
+   "row": 7,
+   "name": "MOYAMENSING & MORRIS"
+  },
+  {
+   "x_in": 18.5,
+   "y_in": 15.3,
+   "role": "street",
+   "col": 10.5,
+   "row": 8,
+   "name": "MOYAMENSING & MOORE"
+  },
+  {
+   "x_in": 18.5,
+   "y_in": 16.8,
+   "role": "street",
+   "col": 10.5,
+   "row": 9,
+   "name": "MOYAMENSING & MIFFLIN"
+  },
+  {
+   "x_in": 1.5,
+   "y_in": 21.47,
+   "role": "route_key",
+   "route": "4"
+  },
+  {
+   "x_in": 5.4,
+   "y_in": 21.47,
+   "role": "detour",
+   "route": "4"
+  },
+  {
+   "x_in": 7.0,
+   "y_in": 21.47,
+   "role": "route_key",
+   "route": "7"
+  },
+  {
+   "x_in": 10.9,
+   "y_in": 21.47,
+   "role": "detour",
+   "route": "7"
+  },
+  {
+   "x_in": 12.5,
+   "y_in": 21.47,
+   "role": "route_key",
+   "route": "29"
+  },
+  {
+   "x_in": 16.4,
+   "y_in": 21.47,
+   "role": "detour",
+   "route": "29"
+  },
+  {
+   "x_in": 18.0,
+   "y_in": 21.47,
+   "role": "route_key",
+   "route": "45"
+  },
+  {
+   "x_in": 21.9,
+   "y_in": 21.47,
+   "role": "detour",
+   "route": "45"
+  },
+  {
+   "x_in": 1.5,
+   "y_in": 22.37,
+   "role": "route_key",
+   "route": "47"
+  },
+  {
+   "x_in": 5.4,
+   "y_in": 22.37,
+   "role": "detour",
+   "route": "47"
+  },
+  {
+   "x_in": 7.0,
+   "y_in": 22.37,
+   "role": "route_key",
+   "route": "57"
+  },
+  {
+   "x_in": 10.9,
+   "y_in": 22.37,
+   "role": "detour",
+   "route": "57"
+  },
+  {
+   "x_in": 12.5,
+   "y_in": 22.37,
+   "role": "route_key",
+   "route": "64"
+  },
+  {
+   "x_in": 16.4,
+   "y_in": 22.37,
+   "role": "detour",
+   "route": "64"
+  },
+  {
+   "x_in": 18.0,
+   "y_in": 22.37,
+   "role": "route_key",
+   "route": "79"
+  },
+  {
+   "x_in": 21.9,
+   "y_in": 22.37,
+   "role": "detour",
+   "route": "79"
+  },
+  {
+   "x_in": 10.6,
+   "y_in": 24.45,
+   "role": "countdown",
+   "row": 0,
+   "label": "29 EAST, MORRIS & 5TH",
+   "step": "15"
+  },
+  {
+   "x_in": 12.2,
+   "y_in": 24.45,
+   "role": "countdown",
+   "row": 0,
+   "label": "29 EAST, MORRIS & 5TH",
+   "step": "12"
+  },
+  {
+   "x_in": 13.8,
+   "y_in": 24.45,
+   "role": "countdown",
+   "row": 0,
+   "label": "29 EAST, MORRIS & 5TH",
+   "step": "10"
+  },
+  {
+   "x_in": 15.4,
+   "y_in": 24.45,
+   "role": "countdown",
+   "row": 0,
+   "label": "29 EAST, MORRIS & 5TH",
+   "step": "8"
+  },
+  {
+   "x_in": 17.0,
+   "y_in": 24.45,
+   "role": "countdown",
+   "row": 0,
+   "label": "29 EAST, MORRIS & 5TH",
+   "step": "6"
+  },
+  {
+   "x_in": 18.6,
+   "y_in": 24.45,
+   "role": "countdown",
+   "row": 0,
+   "label": "29 EAST, MORRIS & 5TH",
+   "step": "4"
+  },
+  {
+   "x_in": 20.2,
+   "y_in": 24.45,
+   "role": "countdown",
+   "row": 0,
+   "label": "29 EAST, MORRIS & 5TH",
+   "step": "2"
+  },
+  {
+   "x_in": 21.8,
+   "y_in": 24.45,
+   "role": "countdown",
+   "row": 0,
+   "label": "29 EAST, MORRIS & 5TH",
+   "step": "DUE"
+  },
+  {
+   "x_in": 10.6,
+   "y_in": 25.3,
+   "role": "countdown",
+   "row": 1,
+   "label": "29 WEST, TASKER & 5TH",
+   "step": "15"
+  },
+  {
+   "x_in": 12.2,
+   "y_in": 25.3,
+   "role": "countdown",
+   "row": 1,
+   "label": "29 WEST, TASKER & 5TH",
+   "step": "12"
+  },
+  {
+   "x_in": 13.8,
+   "y_in": 25.3,
+   "role": "countdown",
+   "row": 1,
+   "label": "29 WEST, TASKER & 5TH",
+   "step": "10"
+  },
+  {
+   "x_in": 15.4,
+   "y_in": 25.3,
+   "role": "countdown",
+   "row": 1,
+   "label": "29 WEST, TASKER & 5TH",
+   "step": "8"
+  },
+  {
+   "x_in": 17.0,
+   "y_in": 25.3,
+   "role": "countdown",
+   "row": 1,
+   "label": "29 WEST, TASKER & 5TH",
+   "step": "6"
+  },
+  {
+   "x_in": 18.6,
+   "y_in": 25.3,
+   "role": "countdown",
+   "row": 1,
+   "label": "29 WEST, TASKER & 5TH",
+   "step": "4"
+  },
+  {
+   "x_in": 20.2,
+   "y_in": 25.3,
+   "role": "countdown",
+   "row": 1,
+   "label": "29 WEST, TASKER & 5TH",
+   "step": "2"
+  },
+  {
+   "x_in": 21.8,
+   "y_in": 25.3,
+   "role": "countdown",
+   "row": 1,
+   "label": "29 WEST, TASKER & 5TH",
+   "step": "DUE"
+  },
+  {
+   "x_in": 10.6,
+   "y_in": 26.15,
+   "role": "countdown",
+   "row": 2,
+   "label": "57 NORTH, MOYAMENSING & MORRIS",
+   "step": "15"
+  },
+  {
+   "x_in": 12.2,
+   "y_in": 26.15,
+   "role": "countdown",
+   "row": 2,
+   "label": "57 NORTH, MOYAMENSING & MORRIS",
+   "step": "12"
+  },
+  {
+   "x_in": 13.8,
+   "y_in": 26.15,
+   "role": "countdown",
+   "row": 2,
+   "label": "57 NORTH, MOYAMENSING & MORRIS",
+   "step": "10"
+  },
+  {
+   "x_in": 15.4,
+   "y_in": 26.15,
+   "role": "countdown",
+   "row": 2,
+   "label": "57 NORTH, MOYAMENSING & MORRIS",
+   "step": "8"
+  },
+  {
+   "x_in": 17.0,
+   "y_in": 26.15,
+   "role": "countdown",
+   "row": 2,
+   "label": "57 NORTH, MOYAMENSING & MORRIS",
+   "step": "6"
+  },
+  {
+   "x_in": 18.6,
+   "y_in": 26.15,
+   "role": "countdown",
+   "row": 2,
+   "label": "57 NORTH, MOYAMENSING & MORRIS",
+   "step": "4"
+  },
+  {
+   "x_in": 20.2,
+   "y_in": 26.15,
+   "role": "countdown",
+   "row": 2,
+   "label": "57 NORTH, MOYAMENSING & MORRIS",
+   "step": "2"
+  },
+  {
+   "x_in": 21.8,
+   "y_in": 26.15,
+   "role": "countdown",
+   "row": 2,
+   "label": "57 NORTH, MOYAMENSING & MORRIS",
+   "step": "DUE"
+  },
+  {
+   "x_in": 10.6,
+   "y_in": 27.0,
+   "role": "countdown",
+   "row": 3,
+   "label": "57 SOUTH, MOYAMENSING & MORRIS",
+   "step": "15"
+  },
+  {
+   "x_in": 12.2,
+   "y_in": 27.0,
+   "role": "countdown",
+   "row": 3,
+   "label": "57 SOUTH, MOYAMENSING & MORRIS",
+   "step": "12"
+  },
+  {
+   "x_in": 13.8,
+   "y_in": 27.0,
+   "role": "countdown",
+   "row": 3,
+   "label": "57 SOUTH, MOYAMENSING & MORRIS",
+   "step": "10"
+  },
+  {
+   "x_in": 15.4,
+   "y_in": 27.0,
+   "role": "countdown",
+   "row": 3,
+   "label": "57 SOUTH, MOYAMENSING & MORRIS",
+   "step": "8"
+  },
+  {
+   "x_in": 17.0,
+   "y_in": 27.0,
+   "role": "countdown",
+   "row": 3,
+   "label": "57 SOUTH, MOYAMENSING & MORRIS",
+   "step": "6"
+  },
+  {
+   "x_in": 18.6,
+   "y_in": 27.0,
+   "role": "countdown",
+   "row": 3,
+   "label": "57 SOUTH, MOYAMENSING & MORRIS",
+   "step": "4"
+  },
+  {
+   "x_in": 20.2,
+   "y_in": 27.0,
+   "role": "countdown",
+   "row": 3,
+   "label": "57 SOUTH, MOYAMENSING & MORRIS",
+   "step": "2"
+  },
+  {
+   "x_in": 21.8,
+   "y_in": 27.0,
+   "role": "countdown",
+   "row": 3,
+   "label": "57 SOUTH, MOYAMENSING & MORRIS",
+   "step": "DUE"
+  },
+  {
+   "x_in": 10.6,
+   "y_in": 27.85,
+   "role": "countdown",
+   "row": 4,
+   "label": "47 NORTH, 7TH & MORRIS",
+   "step": "15"
+  },
+  {
+   "x_in": 12.2,
+   "y_in": 27.85,
+   "role": "countdown",
+   "row": 4,
+   "label": "47 NORTH, 7TH & MORRIS",
+   "step": "12"
+  },
+  {
+   "x_in": 13.8,
+   "y_in": 27.85,
+   "role": "countdown",
+   "row": 4,
+   "label": "47 NORTH, 7TH & MORRIS",
+   "step": "10"
+  },
+  {
+   "x_in": 15.4,
+   "y_in": 27.85,
+   "role": "countdown",
+   "row": 4,
+   "label": "47 NORTH, 7TH & MORRIS",
+   "step": "8"
+  },
+  {
+   "x_in": 17.0,
+   "y_in": 27.85,
+   "role": "countdown",
+   "row": 4,
+   "label": "47 NORTH, 7TH & MORRIS",
+   "step": "6"
+  },
+  {
+   "x_in": 18.6,
+   "y_in": 27.85,
+   "role": "countdown",
+   "row": 4,
+   "label": "47 NORTH, 7TH & MORRIS",
+   "step": "4"
+  },
+  {
+   "x_in": 20.2,
+   "y_in": 27.85,
+   "role": "countdown",
+   "row": 4,
+   "label": "47 NORTH, 7TH & MORRIS",
+   "step": "2"
+  },
+  {
+   "x_in": 21.8,
+   "y_in": 27.85,
+   "role": "countdown",
+   "row": 4,
+   "label": "47 NORTH, 7TH & MORRIS",
+   "step": "DUE"
+  },
+  {
+   "x_in": 10.6,
+   "y_in": 28.7,
+   "role": "countdown",
+   "row": 5,
+   "label": "47 SOUTH, 8TH & MORRIS",
+   "step": "15"
+  },
+  {
+   "x_in": 12.2,
+   "y_in": 28.7,
+   "role": "countdown",
+   "row": 5,
+   "label": "47 SOUTH, 8TH & MORRIS",
+   "step": "12"
+  },
+  {
+   "x_in": 13.8,
+   "y_in": 28.7,
+   "role": "countdown",
+   "row": 5,
+   "label": "47 SOUTH, 8TH & MORRIS",
+   "step": "10"
+  },
+  {
+   "x_in": 15.4,
+   "y_in": 28.7,
+   "role": "countdown",
+   "row": 5,
+   "label": "47 SOUTH, 8TH & MORRIS",
+   "step": "8"
+  },
+  {
+   "x_in": 17.0,
+   "y_in": 28.7,
+   "role": "countdown",
+   "row": 5,
+   "label": "47 SOUTH, 8TH & MORRIS",
+   "step": "6"
+  },
+  {
+   "x_in": 18.6,
+   "y_in": 28.7,
+   "role": "countdown",
+   "row": 5,
+   "label": "47 SOUTH, 8TH & MORRIS",
+   "step": "4"
+  },
+  {
+   "x_in": 20.2,
+   "y_in": 28.7,
+   "role": "countdown",
+   "row": 5,
+   "label": "47 SOUTH, 8TH & MORRIS",
+   "step": "2"
+  },
+  {
+   "x_in": 21.8,
+   "y_in": 28.7,
+   "role": "countdown",
+   "row": 5,
+   "label": "47 SOUTH, 8TH & MORRIS",
+   "step": "DUE"
+  }
+ ]
+}
