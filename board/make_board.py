@@ -142,11 +142,7 @@ def plate(x, y, w):
 def key_label(x, y, rid):
     plate(x, y, KEY_W)
     if not rid: return
-    if T["plain"]:
-        text(x + KEY_W / 2, y + 0.11, "ROUTE " + rid, 21, "bold", T["plate_text"], "c", space=2)
-    else:
-        text(x + 0.13, y + 0.12, rid, 22, "bold", T["plate_text"])
-        text(x + 0.63, y + 0.08, ROUTES[rid][2], 10.5, "semi", T["plate_text"], space=0.4)
+    text(x + KEY_W / 2, y + 0.125, "ROUTE " + rid, 25, "bold", T["plate_text"], "c", space=2)
 def count_label(x, y, label):
     plate(x, y, COUNT_W)
     if label:
@@ -188,8 +184,8 @@ def board(filename, with_routes):
         line([(gx(a), gy(b)) for a, b in MOYAMENSING], T["line"], sw, T["line_a"])
         line([(gx(a), gy(b)) for a, b in PASSYUNK], T["line"], sw, T["line_a"])
         line([(gx(13.5), gy(6)), (gx(13.5), gy(11))], T["line"], sw, T["line_a"])
-    for i, n in enumerate(COLS): text(gx(i), gy(0) - 0.62, n, 15, align="c", space=1, alpha=0.95)
-    for j, n in enumerate(ROWS): text(gx(0) - 0.62, gy(j) + 0.07, n, 15, align="r", space=1, alpha=0.95)
+    for i, n in enumerate(COLS): text(gx(i), gy(0) - 0.62, n, 20, align="c", space=1, alpha=0.95)
+    for j, n in enumerate(ROWS): text(gx(0) - 0.62, gy(j) + 0.095, n, 20, align="r", space=1, alpha=0.95)
     ang = math.degrees(math.atan2(11 * PITCH, 6.5 * PITCH))
     if streets: text(gx(4.62) + 0.1, gy(3.18) + 0.1, "PASSYUNK AVE", 13, "med", space=2, rot=ang, align="c", alpha=0.95)
     text(gx(11.3) + 0.14, gy(1.5), "MOYAMENSING AVE", 13, "med", space=2, rot=math.degrees(math.atan2(3, 0.5)), align="c", alpha=0.95)
@@ -225,13 +221,13 @@ def board(filename, with_routes):
         else: slot(x + 0.75, y, KEY_W)
         if plain: hole(x + 4.2, y, {"role": "detour", "slot": n, "route": rid})
         else: hole(x + 4.2, y, {"role": "detour", "slot": n, "route": rid}, T["accent"], 0.02, 1.0)
-        text(x + 4.2, y + 0.5, "DETOUR", 9.5, "semi", align="c", space=1.5)
+        text(x + 4.2, y + 0.52, "DETOUR", 12, "semi", align="c", space=1.5)
 
     # countdown lamps
     cy = 24.45
     text(9.6, cy - 0.5, "MINUTES", 15, "semi", align="r", space=2)
     if not plain: line([(1.0, cy - 0.95), (23.0, cy - 0.95)], T["accent"], 0.02)
-    for k, s in enumerate(COUNT_STEPS): text(10.6 + 1.6 * k, cy - 0.5, s, 20, "bold", align="c", space=1)
+    for k, s in enumerate(COUNT_STEPS): text(10.6 + 1.6 * k, cy - 0.47, s, 30, "bold", align="c", space=1)
     for r, label in enumerate(COUNT_ROWS):
         y = cy + 0.85 * r
         if with_routes: count_label(1.0, y, label)
