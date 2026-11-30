@@ -1385,13 +1385,13 @@
    "x_in": 1.5,
    "y_in": 21.47,
    "role": "route_key",
-   "route": "4"
+   "route": "B"
   },
   {
    "x_in": 5.4,
    "y_in": 21.47,
    "role": "detour",
-   "route": "4"
+   "route": "B"
   },
   {
    "x_in": 7.0,

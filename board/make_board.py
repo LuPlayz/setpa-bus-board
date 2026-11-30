@@ -4,6 +4,7 @@ Output: a 24 x 30 in PDF with the street grid, route lines, labels and a
 12 mm hole mark for every lamp, plus lamps.json (hole positions in inches
 from the top-left corner of the sheet, and each lamp's role).
 
+Broad St carries the Broad Street Line subway (key "B") rather than a bus.
 The map is schematic: streets sit on an even 1.5 in grid. Route paths were
 traced from SEPTA's published GTFS schedule data (feed v202611220, Nov 2026).
 
@@ -31,7 +32,7 @@ BG, CREAM, BRASS, DARK, PAPER, INK = "#1d3530", "#eadfc2", "#c9a24a", "#0b1815",
 
 # colour, sideways offset (in) so shared streets show both lines, name, paths in (col,row)
 ROUTES = {
-    "4":  ("#ff9a2e", 0.0,  "BROAD-PATTISON TO FERN ROCK",       [[(0, -0.3), (0, 11.5)]]),
+    "B":  ("#ff9a2e", 0.0,  "BROAD STREET LINE  ·  SUBWAY",      [[(0, -0.3), (0, 11.5)]]),
     "7":  ("#f4f1ea", -0.07, "PIER 70 TO 33RD-DAUPHIN",           [[(13.5, 11), (13, 11), (13, 4), (13.5, 4)], [(13.5, 6), (13.5, 11)]]),
     "29": ("#ff5a3c", 0.0,  "PIER 70 TO 33RD-DICKINSON",         [[(-0.3, 7), (13, 7), (13, 6), (13.5, 6)], [(13.5, 6), (-0.3, 6)]]),
     "45": ("#45d6d6", 0.0,  "BROAD-OREGON TO 12TH-VINE",         [[(2, -0.3), (2, 11.5)], [(3, 11.5), (3, 6), (4, 4), (3, 4), (3, -0.3)]]),
@@ -41,14 +42,16 @@ ROUTES = {
     "64": ("#e06bd8", 0.07, "50TH-PARKSIDE TO PIER 70",          [[(-0.3, 0), (13, 0), (13, 4), (13.5, 4)]]),
     "79": ("#5fd06a", 0.07, "COLUMBUS COMMONS TO 40TH-MARKET",   [[(-0.3, 11), (13.5, 11)]]),
 }
-BULLETS = {"4": [(0, 1.5), (0, 9.5)], "7": [(13, 8.5)], "29": [(1.5, 7), (8.5, 7), (1.5, 6), (8.5, 6)],
+BULLETS = {"B": [(0, 3.5), (0, 9.5)], "7": [(13, 8.5)], "29": [(1.5, 7), (8.5, 7), (1.5, 6), (8.5, 6)],
            "45": [(2, 2.5), (3, 8.5)], "47": [(6, 2.5), (7, 9.5)], "57": [(10.5, 7.5), (11, 1.5), (10, 10.5)],
            "64": [(4.5, 0), (13, 2.5)], "79": [(4.5, 11), (8.5, 11)]}
 # One-way streets get one arrow; two-way routes get a facing pair.
 ARROWS = [("29", 5.5, 7, 0), ("29", 5.5, 6, 180), ("45", 2, 5.5, 90), ("45", 3, 9.5, 270),
           ("47", 6, 5.5, 90), ("47", 7, 5.5, 270),
-          ("4", 0, 4.5, 90), ("4", 0, 5.5, 270), ("64", 7.5, 0, 0), ("64", 8.5, 0, 180),
+          ("B", 0, 4.5, 90), ("B", 0, 5.5, 270), ("64", 7.5, 0, 0), ("64", 8.5, 0, 180),
           ("79", 1.5, 11, 0), ("79", 2.5, 11, 180), ("57", 10.5, 6.5, 90), ("57", 10.5, 8.5, 270)]
+# Subway stations on Broad: (row position, name)
+STATIONS = [(1.5, "ELLSWORTH-FEDERAL STA."), (6.5, "TASKER-MORRIS STA."), (11.3, "SNYDER STA.")]
 MOYAMENSING = [(11.5, 0), (11, 3), (11, 5), (10.5, 6), (10.5, 9), (10, 10), (10, 11)]
 PASSYUNK = [(6.5, 0), (0, 11)]
 COUNT_ROWS = ["29 EAST  ·  MORRIS & 5TH", "29 WEST  ·  TASKER & 5TH", "57 NORTH  ·  MOYAMENSING & MORRIS",
@@ -118,7 +121,7 @@ text(gx(13.5) + 0.2, gy(8.5), "WATER ST", 13, "BC-Medium", space=2, rot=90, alig
 
 # routes
 for rid, (col, off, _, paths) in ROUTES.items():
-    for p in paths: line([(gx(a), gy(b)) for a, b in p], col, 0.07, 1.0, off)
+    for p in paths: line([(gx(a), gy(b)) for a, b in p], col, 0.12 if rid == "B" else 0.07, 1.0, off)
 for rid, cc, rr, deg in ARROWS:
     col, off = ROUTES[rid][0], ROUTES[rid][1]
     px, py = P(gx(cc) + off, gy(rr) + off)
@@ -130,6 +133,10 @@ for rid, pts in BULLETS.items():
     for cc, rr in pts:
         circle(gx(cc) + off, gy(rr) + off, 0.44, fill=col, stroke=DARK, width=0.015)
         text(gx(cc) + off, gy(rr) + off + 0.075, rid, 15, "BC-Bold", DARK, "c")
+
+for rr, name in STATIONS:
+    box(gx(0) - 0.13, gy(rr) - 0.13, 0.26, 0.26, PAPER, DARK, 0.03)
+    text(gx(0) - 0.62, gy(rr) + 0.05, name, 10.5, "BC-SemiBold", BRASS, "r", space=1)
 
 # street lamps: one per corner, plus four mid-block on Moyamensing
 for j in range(12):
@@ -144,7 +151,7 @@ text(gx(HOME[0] + 0.5), gy(HOME[1] - 0.5) + 0.06, "HOME", 14, "BC-Bold", BRASS, 
 ky = 21.25
 text(1.0, ky - 0.45, "ROUTES", 16, "BC-SemiBold", BRASS, space=4)
 text(23.0, ky - 0.45, "KEY LAMP SHOWS THE ROUTE COLOUR  ·  AMBER LAMP = DETOUR REPORTED", 13, "BC-Medium", CREAM, "r", space=2, alpha=0.9)
-for n, rid in enumerate(["4", "7", "29", "45", "47", "57", "64", "79"]):
+for n, rid in enumerate(["B", "7", "29", "45", "47", "57", "64", "79"]):
     x = 1.2 + 5.5 * (n % 4); y = ky + 0.22 + 0.9 * (n // 4)
     hole(x + 0.3, y, {"role": "route_key", "route": rid}, ring=False)
     circle(x + 0.3, y, 0.62, stroke=ROUTES[rid][0], width=0.03)
