@@ -1385,96 +1385,112 @@
    "x_in": 1.5,
    "y_in": 21.47,
    "role": "route_key",
-   "route": "B"
+   "slot": 0,
+   "route": "4"
   },
   {
    "x_in": 5.4,
    "y_in": 21.47,
    "role": "detour",
-   "route": "B"
+   "slot": 0,
+   "route": "4"
   },
   {
    "x_in": 7.0,
    "y_in": 21.47,
    "role": "route_key",
+   "slot": 1,
    "route": "7"
   },
   {
    "x_in": 10.9,
    "y_in": 21.47,
    "role": "detour",
+   "slot": 1,
    "route": "7"
   },
   {
    "x_in": 12.5,
    "y_in": 21.47,
    "role": "route_key",
+   "slot": 2,
    "route": "29"
   },
   {
    "x_in": 16.4,
    "y_in": 21.47,
    "role": "detour",
+   "slot": 2,
    "route": "29"
   },
   {
    "x_in": 18.0,
    "y_in": 21.47,
    "role": "route_key",
+   "slot": 3,
    "route": "45"
   },
   {
    "x_in": 21.9,
    "y_in": 21.47,
    "role": "detour",
+   "slot": 3,
    "route": "45"
   },
   {
    "x_in": 1.5,
    "y_in": 22.37,
    "role": "route_key",
+   "slot": 4,
    "route": "47"
   },
   {
    "x_in": 5.4,
    "y_in": 22.37,
    "role": "detour",
+   "slot": 4,
    "route": "47"
   },
   {
    "x_in": 7.0,
    "y_in": 22.37,
    "role": "route_key",
+   "slot": 5,
    "route": "57"
   },
   {
    "x_in": 10.9,
    "y_in": 22.37,
    "role": "detour",
+   "slot": 5,
    "route": "57"
   },
   {
    "x_in": 12.5,
    "y_in": 22.37,
    "role": "route_key",
+   "slot": 6,
    "route": "64"
   },
   {
    "x_in": 16.4,
    "y_in": 22.37,
    "role": "detour",
+   "slot": 6,
    "route": "64"
   },
   {
    "x_in": 18.0,
    "y_in": 22.37,
    "role": "route_key",
+   "slot": 7,
    "route": "79"
   },
   {
    "x_in": 21.9,
    "y_in": 22.37,
    "role": "detour",
+   "slot": 7,
    "route": "79"
   },
   {
