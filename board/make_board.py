@@ -5,6 +5,7 @@ whichever is printed:
   classic     dark green panel, brass trim, title banner   (files in this folder)
   modelboard  matte black signal-tower board, engraved lettering, white plates
   enamel      grey-green enamel control panel, black lettering, black plates
+  classic-no-streets  the classic look without street lines: lamps, names, routes
 The two plainer looks are written to variants/<name>/.
 
 For each look:
@@ -59,6 +60,7 @@ THEMES = {
                     slot="#98a091", slot_edge="#1d1f1c", home="#9c231c", casing="#1d1f1c", plain=True,
                     f_bold="RG", f_semi="RG", f_med="RG", fscale=0.86),
 }
+THEMES["classic-no-streets"] = dict(THEMES["classic"], dir="variants/classic-no-streets", streets=False)
 T = THEMES["classic"]
 
 # colour, sideways offset (in) so shared streets show both lines, name, paths in (col,row)
@@ -180,15 +182,17 @@ def board(filename, with_routes):
 
     # streets
     sw = 0.03 if plain else 0.02
-    for i in range(14): line([(gx(i), gy(0)), (gx(i), gy(11))], T["line"], sw, T["line_a"])
-    for j in range(12): line([(gx(0), gy(j)), (gx(13), gy(j))], T["line"], sw, T["line_a"])
-    line([(gx(a), gy(b)) for a, b in MOYAMENSING], T["line"], sw, T["line_a"])
-    line([(gx(a), gy(b)) for a, b in PASSYUNK], T["line"], sw, T["line_a"])
-    line([(gx(13.5), gy(6)), (gx(13.5), gy(11))], T["line"], sw, T["line_a"])
+    streets = T.get("streets", True)   # False: no street lines, only lamps, names and route tape
+    if streets:
+        for i in range(14): line([(gx(i), gy(0)), (gx(i), gy(11))], T["line"], sw, T["line_a"])
+        for j in range(12): line([(gx(0), gy(j)), (gx(13), gy(j))], T["line"], sw, T["line_a"])
+        line([(gx(a), gy(b)) for a, b in MOYAMENSING], T["line"], sw, T["line_a"])
+        line([(gx(a), gy(b)) for a, b in PASSYUNK], T["line"], sw, T["line_a"])
+        line([(gx(13.5), gy(6)), (gx(13.5), gy(11))], T["line"], sw, T["line_a"])
     for i, n in enumerate(COLS): text(gx(i), gy(0) - 0.62, n, 15, align="c", space=1, alpha=0.95)
     for j, n in enumerate(ROWS): text(gx(0) - 0.62, gy(j) + 0.07, n, 15, align="r", space=1, alpha=0.95)
     ang = math.degrees(math.atan2(11 * PITCH, 6.5 * PITCH))
-    text(gx(4.62) + 0.1, gy(3.18) + 0.1, "PASSYUNK AVE", 13, "med", space=2, rot=ang, align="c", alpha=0.95)
+    if streets: text(gx(4.62) + 0.1, gy(3.18) + 0.1, "PASSYUNK AVE", 13, "med", space=2, rot=ang, align="c", alpha=0.95)
     text(gx(11.3) + 0.14, gy(1.5), "MOYAMENSING AVE", 13, "med", space=2, rot=math.degrees(math.atan2(3, 0.5)), align="c", alpha=0.95)
     text(gx(13.5) + 0.2, gy(8.5), "WATER ST", 13, "med", space=2, rot=90, align="c", alpha=0.95)
 
