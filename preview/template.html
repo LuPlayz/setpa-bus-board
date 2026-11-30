@@ -32,6 +32,7 @@ section { display: flex; flex-direction: column; gap: 10px; }
 <main>
   <h1>Bus Board Live Preview</h1>
   <p id="status">Loading bus positions…</p>
+  <p><label for="lines"><input type="checkbox" id="lines" checked> Show street lines</label></p>
   <div class="frame"><svg id="board" viewBox="0 0 24 30" role="img" aria-label="The bus lamp board with lamps lit where buses are now"></svg></div>
   <section>
     <h2>Minutes to next bus</h2>
@@ -63,9 +64,8 @@ var TAPE = {
 };
 function gx(c) { return X0 + PITCH * c; }
 function gy(r) { return Y0 + PITCH * r; }
-var street = [];
-for (var j = 0; j < 12; j++) for (var i = 0; i < 14; i++) street.push({c: i, r: j});
-[6, 7, 8, 9].forEach(function (r) { street.push({c: 10.5, r: r}); });
+var street = /*STREET*/null;                              // lamps on the map: [{c, r}, ...]
+var SNAP = /*SNAP*/0.8;
 var routes = CONFIG.routes;                              // key slots, in order
 var slotOf = {}; routes.forEach(function (r, n) { slotOf[r.id] = n; });
 function keyPos(n) { return {x: 1.2 + 5.5 * (n % 4), y: 21.47 + 0.9 * Math.floor(n / 4)}; }
@@ -91,7 +91,7 @@ function toGrid(lon, lat, route, dir) {
   return p;
 }
 function snap(p) {
-  var c = p.c > 13 && p.c <= 13.75 ? 13 : p.c, best = -1, bd = 0.64;
+  var c = p.c > 13 && p.c <= 13.75 ? 13 : p.c, best = -1, bd = SNAP * SNAP;
   street.forEach(function (l, i) { var d = (c - l.c) * (c - l.c) + (p.r - l.r) * (p.r - l.r); if (d < bd) { bd = d; best = i; } });
   return best;
 }
@@ -182,6 +182,13 @@ label(1, 1.45, 'SOUTH PHILADELPHIA SURFACE LINES', 0.8, 'start', '#eadfc2', 700)
 el('path', {d: 'M1 1.95H23', stroke: '#c9a24a', 'stroke-width': 0.02});
 COLS.forEach(function (n, i) { label(gx(i), gy(0) - 0.62, n, 0.28, 'middle'); });
 ROWS.forEach(function (n, j) { label(gx(0) - 0.62, gy(j) + 0.095, n, 0.28, 'end'); });
+var grid = el('path', {d: COLS.map(function (n, i) { return 'M' + gx(i) + ' ' + gy(0) + 'V' + gy(11); }).join('') +
+                         ROWS.map(function (n, j) { return 'M' + gx(0) + ' ' + gy(j) + 'H' + gx(13); }).join('') +
+                         'M' + gx(6.5) + ' ' + gy(0) + 'L' + gx(0) + ' ' + gy(11),
+                      fill: 'none', stroke: '#eadfc2', 'stroke-width': 0.02, opacity: 0.5});
+var linesBox = document.getElementById('lines');
+function showGrid() { grid.setAttribute('display', linesBox.checked ? 'inline' : 'none'); }
+linesBox.addEventListener('change', showGrid); showGrid();
 routes.forEach(function (r) {
   var t = TAPE[r.id]; if (!t) return;
   t[1].forEach(function (path) {

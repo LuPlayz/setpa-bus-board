@@ -81,7 +81,9 @@ def main(folder):
 
     def block(key, items):
         return f'  "{key}": [\n' + ",\n".join("    " + json.dumps(i, separators=(", ", ": ")) for i in items) + "\n  ]"
-    body = ("{\n" + '  "brightness": 140,\n  "tail_level": 28,\n  "fetch_seconds": 24,\n  "hidden_before": [],\n'
+    layout = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "board", "lamps.json")))
+    hidden = json.dumps(layout.get("hidden_before", []))
+    body = ("{\n" + '  "brightness": 140,\n  "tail_level": 28,\n  "fetch_seconds": 24,\n  "hidden_before": ' + hidden + ',\n'
             + block("routes", [{"id": r, "color": c} for r, c in ROUTES]) + ",\n" + block("zones", ZONES) + ",\n"
             + block("countdown", countdown) + "\n}")
     json.loads(body)

@@ -1,7 +1,8 @@
 """Generate the print files for the South Philadelphia bus lamp board.
 
-Three looks share one set of lamp positions, so the drilling is the same
-whichever is printed:
+Lamps sit only at corners a bus route passes (LAYOUT = "routes"); the earlier
+every-corner layout is kept in variants/every-corner/. Three looks share one
+set of lamp positions, so the drilling is the same whichever is printed:
   classic     dark green panel, brass trim, title banner   (files in this folder)
   modelboard  matte black signal-tower board, engraved lettering, white plates
   enamel      grey-green enamel control panel, black lettering, black plates
@@ -89,6 +90,21 @@ PASSYUNK = [(6.5, 0), (0, 11)]
 COUNT_ROWS = ["29 EAST  ·  MORRIS & 5TH", "29 WEST  ·  TASKER & 5TH", "57 NORTH  ·  MOYAMENSING & MORRIS",
               "57 SOUTH  ·  MOYAMENSING & MORRIS", "47 NORTH  ·  7TH & MORRIS", "47 SOUTH  ·  8TH & MORRIS"]
 COUNT_STEPS = ["20+", "20", "15", "10", "6", "4", "2", "DUE"]
+
+# Which corners get a lamp: "routes" = only corners a bus route passes; "corners" = every corner.
+LAYOUT = "routes"
+MAX_HOP = 3.0   # assumed usable wire length between neighbouring pixels on the LED string, inches
+
+def on_route(col, row):
+    """True if a route line passes through this street position."""
+    for _, _, _, paths in ROUTES.values():
+        for path in paths:
+            for (c0, r0), (c1, r1) in zip(path, path[1:]):
+                vc, vr = c1 - c0, r1 - r0
+                t = ((col - c0) * vc + (row - r0) * vr) / (vc * vc + vr * vr)
+                t = min(1.0, max(0.0, t))
+                if math.hypot(col - (c0 + t * vc), row - (r0 + t * vr)) < 0.02: return True
+    return False
 
 def gx(col): return X0 + PITCH * col
 def gy(row): return Y0 + PITCH * row
@@ -205,7 +221,8 @@ def board(filename, with_routes):
     # street lamps: one per corner, plus four mid-block on Moyamensing
     for j in range(12):
         for i in range(14):
-            hole(gx(i), gy(j), {"role": "street", "col": i, "row": j, "name": f"{COLS[i]} & {ROWS[j]}"})
+            if LAYOUT == "corners" or on_route(i, j):
+                hole(gx(i), gy(j), {"role": "street", "col": i, "row": j, "name": f"{COLS[i]} & {ROWS[j]}"})
     for j in (6, 7, 8, 9):
         hole(gx(10.5), gy(j), {"role": "street", "col": 10.5, "row": j, "name": f"MOYAMENSING & {ROWS[j]}"})
     circle(gx(HOME[0]), gy(HOME[1]), 0.86, stroke=T["home"], width=0.05)
@@ -262,34 +279,67 @@ def magnet_sheet(filename):
     text(0.5, 6.75, "ARROWS: FOUR PER ROUTE. TURN EACH ONE TO POINT THE WAY THE BUS RUNS.", 11, "med", "#2b2a26", space=1)
     c.showPage(); c.save()
 
-for name, theme in THEMES.items():
-    T = theme
-    out = os.path.join(HERE, theme["dir"]); os.makedirs(out, exist_ok=True)
-    board(os.path.join(out, "bus-board-24x30.pdf"), with_routes=True)
-    lamps = board(os.path.join(out, "bus-board-base-24x30.pdf"), with_routes=False)
-    magnet_sheet(os.path.join(out, "magnet-labels-letter.pdf"))
 def wiring_order(lamps):
     """Number the lamps in the order the LED strings are threaded ("led": 0, 1, 2 ...).
 
-    The chain starts at the top-right corner (Front & Washington) and snakes
-    down the map row by row, then through the two route-key rows, then the six
-    countdown rows, ending at the bottom right. Neighbouring lamps in the chain
-    are always close together on the board.
+    The chain starts at the top-right corner (Front & Washington), runs through the
+    street lamps keeping neighbours close together, ends at Front & Snyder, then
+    goes through the two route-key rows and the six countdown rows.
     """
+    def dist(a, b): return math.hypot(a["x_in"] - b["x_in"], a["y_in"] - b["y_in"])
     def snake(rows):                      # rows: lists of lamps, top to bottom
         out = []
         for n, row in enumerate(rows):
             out += sorted(row, key=lambda l: l["x_in"], reverse=(n % 2 == 0))
         return out
-    street = [[l for l in lamps if l["role"] == "street" and l["row"] == j] for j in range(12)]
+    street = [l for l in lamps if l["role"] == "street"]
+    if LAYOUT == "corners":
+        path = snake([[l for l in street if l["row"] == j] for j in range(12)])
+    else:
+        # Shortest route found through the street lamps, from Front & Washington to Front & Snyder.
+        start = next(l for l in street if (l["col"], l["row"]) == (13, 0))
+        end = next(l for l in street if (l["col"], l["row"]) == (13, 11))
+        rest = [l for l in street if l is not start and l is not end]
+        path = [start]
+        while rest:
+            nxt = min(rest, key=lambda l: dist(path[-1], l)); rest.remove(nxt); path.append(nxt)
+        path.append(end)
+        improved = True
+        while improved:                   # 2-opt: reverse a stretch whenever that shortens the chain
+            improved = False
+            for i in range(1, len(path) - 2):
+                for j in range(i + 1, len(path) - 1):
+                    before = dist(path[i - 1], path[i]) + dist(path[j], path[j + 1])
+                    after = dist(path[i - 1], path[j]) + dist(path[i], path[j + 1])
+                    if after < before - 1e-9:
+                        path[i:j + 1] = reversed(path[i:j + 1]); improved = True
     keys = [[l for l in lamps if l["role"] in ("route_key", "detour") and l["slot"] // 4 == k] for k in range(2)]
     count = [[l for l in lamps if l["role"] == "countdown" and l["row"] == r] for r in range(len(COUNT_ROWS))]
-    chain = snake(street) + snake(keys) + snake(count)
+    chain = path + snake(keys) + snake(count)
     assert len(chain) == len(lamps)
-    for i, l in enumerate(chain): l["led"] = i
-    return chain
+    hidden = []                           # lamp numbers that need an unused pixel wired in before them
+    for i, l in enumerate(chain):
+        l["led"] = i
+        if i: hidden += [i] * (math.ceil(dist(chain[i - 1], l) / MAX_HOP - 1e-6) - 1)
+    return chain, hidden
 
-lamps = wiring_order(lamps)
-json.dump({"sheet_in": [W_IN, H_IN], "hole_diameter_mm": 12, "lamps": lamps},
-          open(os.path.join(HERE, "lamps.json"), "w"), indent=1)
-print("lamps:", len(lamps), {r: sum(1 for l in lamps if l["role"] == r) for r in ("street", "route_key", "detour", "countdown")})
+def build(layout, themes, lamps_file):
+    global T, LAYOUT
+    LAYOUT = layout
+    for name, sub in themes:
+        T = THEMES[name]
+        out = os.path.join(HERE, sub); os.makedirs(out, exist_ok=True)
+        board(os.path.join(out, "bus-board-24x30.pdf"), with_routes=True)
+        lamps = board(os.path.join(out, "bus-board-base-24x30.pdf"), with_routes=False)
+        magnet_sheet(os.path.join(out, "magnet-labels-letter.pdf"))
+    lamps, hidden = wiring_order(lamps)
+    json.dump({"sheet_in": [W_IN, H_IN], "hole_diameter_mm": 12, "layout": layout, "max_hop_in": MAX_HOP,
+               "hidden_before": hidden, "lamps": lamps}, open(os.path.join(HERE, lamps_file), "w"), indent=1)
+    hops = [math.hypot(a["x_in"] - b["x_in"], a["y_in"] - b["y_in"]) for a, b in zip(lamps, lamps[1:])]
+    print(f"{layout}: {len(lamps)} lamps", {r: sum(1 for l in lamps if l["role"] == r) for r in ("street", "route_key", "detour", "countdown")},
+          f"+ {len(hidden)} unused pixels for hops over {MAX_HOP} in (longest hop {max(hops):.1f} in) = {len(lamps) + len(hidden)} pixels")
+
+# The earlier design, a lamp at every corner, kept for reference.
+build("corners", [("classic-no-streets", "variants/every-corner")], "variants/every-corner/lamps.json")
+# The current design: lamps only where routes run.
+build("routes", [(name, theme["dir"]) for name, theme in THEMES.items()], "lamps.json")

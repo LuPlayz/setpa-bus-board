@@ -74,7 +74,7 @@ inline Pt busToGrid(double lon, double lat, const std::string& route, char dir, 
 // Index into STREET_LAMPS of the nearest lamp, or -1 if the point is off the board.
 inline int snapToLamp(Pt p) {
   if (p.c > 13.0f && p.c <= 13.75f) p.c = 13.0f;      // Water St, a block east of Front
-  int best = -1; float bestD = 0.8f * 0.8f;
+  int best = -1; float bestD = SNAP_RADIUS * SNAP_RADIUS;
   for (int i = 0; i < NUM_STREET; i++) {
     float dc = p.c - STREET_LAMPS[i].col, dr = p.r - STREET_LAMPS[i].row;
     float d = dc * dc + dr * dr;

@@ -37,7 +37,10 @@ except Exception as e:
 
 def js(value): return json.dumps(value, separators=(",", ":")).replace("<", "\\u003c")
 page = open(os.path.join(HERE, "template.html")).read()
+layout = json.load(open(os.path.join(HERE, "..", "board", "lamps.json")))
+street = [{"c": l["col"], "r": l["row"]} for l in layout["lamps"] if l["role"] == "street"]
 page = page.replace("/*CONFIG*/null", js(config)).replace("/*SNAPSHOT*/null", js(snapshot))
+page = page.replace("/*STREET*/null", js(street)).replace("/*SNAP*/0.8", "1.05" if layout.get("layout") == "routes" else "0.8")
 os.makedirs(out_dir, exist_ok=True)
 with open(os.path.join(out_dir, "bus-board-preview.artifact.html"), "w") as f: f.write(page)
 with open(os.path.join(out_dir, "bus-board-preview.html"), "w") as f:
