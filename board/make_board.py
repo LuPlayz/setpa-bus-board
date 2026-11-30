@@ -268,6 +268,28 @@ for name, theme in THEMES.items():
     board(os.path.join(out, "bus-board-24x30.pdf"), with_routes=True)
     lamps = board(os.path.join(out, "bus-board-base-24x30.pdf"), with_routes=False)
     magnet_sheet(os.path.join(out, "magnet-labels-letter.pdf"))
+def wiring_order(lamps):
+    """Number the lamps in the order the LED strings are threaded ("led": 0, 1, 2 ...).
+
+    The chain starts at the top-right corner (Front & Washington) and snakes
+    down the map row by row, then through the two route-key rows, then the six
+    countdown rows, ending at the bottom right. Neighbouring lamps in the chain
+    are always close together on the board.
+    """
+    def snake(rows):                      # rows: lists of lamps, top to bottom
+        out = []
+        for n, row in enumerate(rows):
+            out += sorted(row, key=lambda l: l["x_in"], reverse=(n % 2 == 0))
+        return out
+    street = [[l for l in lamps if l["role"] == "street" and l["row"] == j] for j in range(12)]
+    keys = [[l for l in lamps if l["role"] in ("route_key", "detour") and l["slot"] // 4 == k] for k in range(2)]
+    count = [[l for l in lamps if l["role"] == "countdown" and l["row"] == r] for r in range(len(COUNT_ROWS))]
+    chain = snake(street) + snake(keys) + snake(count)
+    assert len(chain) == len(lamps)
+    for i, l in enumerate(chain): l["led"] = i
+    return chain
+
+lamps = wiring_order(lamps)
 json.dump({"sheet_in": [W_IN, H_IN], "hole_diameter_mm": 12, "lamps": lamps},
           open(os.path.join(HERE, "lamps.json"), "w"), indent=1)
 print("lamps:", len(lamps), {r: sum(1 for l in lamps if l["role"] == r) for r in ("street", "route_key", "detour", "countdown")})
