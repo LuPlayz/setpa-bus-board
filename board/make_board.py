@@ -177,8 +177,7 @@ def board(filename, with_routes):
         text(4.3, 1.52, "SOUTH PHILADELPHIA DISTRICT", 21, "bold", T["plate_text"], "c", space=2)
     else:
         text(1.0, 1.45, "SOUTH PHILADELPHIA SURFACE LINES", 58, "bold", space=5)
-        text(1.0, 2.0, "VEHICLE POSITION BOARD  ·  DISTRICT 5TH & MORRIS", 22, "med", T["accent"], space=4)
-        line([(1.0, 2.3), (23.0, 2.3)], T["accent"], 0.02)
+        line([(1.0, 1.95), (23.0, 1.95)], T["accent"], 0.02)
 
     # streets
     sw = 0.03 if plain else 0.02
@@ -218,9 +217,6 @@ def board(filename, with_routes):
 
     # route key: eight slots, each with a colour lamp and a detour lamp
     ky = 21.25
-    if not plain:
-        text(1.0, ky - 0.45, "ROUTES", 16, "semi", T["accent"], space=4)
-        text(23.0, ky - 0.45, "KEY LAMP SHOWS THE ROUTE COLOUR  ·  AMBER LAMP = DETOUR REPORTED", 13, "med", align="r", space=2, alpha=0.9)
     for n, rid in enumerate(KEY_ORDER):
         x = 1.2 + 5.5 * (n % 4); y = ky + 0.22 + 0.9 * (n // 4)
         if with_routes and not plain: hole(x + 0.3, y, {"role": "route_key", "slot": n, "route": rid}, ROUTES[rid][0], 0.03, 1.0)
@@ -233,11 +229,8 @@ def board(filename, with_routes):
 
     # countdown lamps
     cy = 24.45
-    if plain:
-        text(9.6, cy - 0.5, "MINUTES", 15, "semi", align="r", space=2)
-    else:
-        line([(1.0, cy - 0.95), (23.0, cy - 0.95)], T["accent"], 0.02)
-        text(1.0, cy - 0.5, "MINUTES TO NEXT BUS", 16, "semi", T["accent"], space=4)
+    text(9.6, cy - 0.5, "MINUTES", 15, "semi", align="r", space=2)
+    if not plain: line([(1.0, cy - 0.95), (23.0, cy - 0.95)], T["accent"], 0.02)
     for k, s in enumerate(COUNT_STEPS): text(10.6 + 1.6 * k, cy - 0.5, s, 20, "bold", align="c", space=1)
     for r, label in enumerate(COUNT_ROWS):
         y = cy + 0.85 * r
@@ -246,10 +239,6 @@ def board(filename, with_routes):
         for k, s in enumerate(COUNT_STEPS):
             hole(10.6 + 1.6 * k, y, {"role": "countdown", "row": r, "label": label.replace("  ·  ", ", "), "step": s})
 
-    if not plain:
-        text(1.0, 29.35, "LAMP LIT = BUS   ·   LAMP COLOUR = ROUTE   ·   BRASS RING = HOME", 13, "med", space=2, alpha=0.9)
-        if with_routes:
-            text(23.0, 29.35, "PLACEMENT GUIDE  ·  ROUTES PER SEPTA SCHEDULE DATA, NOVEMBER 2026", 13, "med", T["accent"], "r", space=2)
     c.showPage(); c.save()
     return lamps
 
