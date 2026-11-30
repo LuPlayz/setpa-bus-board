@@ -1,0 +1,304 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style></head><body><title>Bus Board Live Preview</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: the board itself, drawn to the print's proportions, with a status line above and a plain-text readout below. */
+:root {
+  --bg: #f3f1ea; --fg: #1f2623; --muted: #55605a; --rule: #cfd2c8; --panel: #fbfaf6; --accent: #1d4a40; --warn: #8a4b12;
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif; --body: 'Inter', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14201c; --fg: #e9e5d6; --muted: #a9b3ab; --rule: #33443e; --panel: #1b2a25; --accent: #c9a24a; --warn: #e6b06a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #14201c; --fg: #e9e5d6; --muted: #a9b3ab; --rule: #33443e; --panel: #1b2a25; --accent: #c9a24a; --warn: #e6b06a; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 16px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 48px; }
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+h1 { font: 700 2.2rem/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; margin: 0; }
+h2 { font: 700 1.2rem/1.1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; margin: 0; color: var(--accent); }
+p { margin: 0; }
+#status { font-weight: 600; }
+#status.snapshot { color: var(--warn); }
+.note { color: var(--muted); font-size: 0.93rem; max-width: 64ch; }
+.frame { background: #4a2f1e; padding: 2.2%; border-radius: 6px; }
+svg { display: block; width: 100%; height: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; font-variant-numeric: tabular-nums; }
+td, th { text-align: left; padding: 8px 14px; border-top: 1px solid var(--rule); }
+tr:first-child td, tr:first-child th { border-top: 0; }
+th { font-weight: 600; }
+section { display: flex; flex-direction: column; gap: 10px; }
+</style>
+
+<main>
+  <h1>Bus Board Live Preview</h1>
+  <p id="status">Loading bus positions…</p>
+  <div class="frame"><svg id="board" viewBox="0 0 24 30" role="img" aria-label="The bus lamp board with lamps lit where buses are now"></svg></div>
+  <section>
+    <h2>Minutes to next bus</h2>
+    <table id="readout"></table>
+  </section>
+  <p class="note">Bright lamp: a bus, in its route's colour. Dim lamp next to it: the corner it just left. Amber lamp in the key: a detour reported on streets in the map. The route lines stand in for the chart tape and never light up.</p>
+</main>
+
+<script>
+(function () {
+'use strict';
+var CONFIG = {"brightness":140,"tail_level":28,"fetch_seconds":24,"hidden_before":[],"routes":[{"id":"4","color":"ff9a2e"},{"id":"7","color":"f4f1ea"},{"id":"29","color":"ff5a3c"},{"id":"45","color":"45d6d6"},{"id":"47","color":"ffd23c"},{"id":"57","color":"4da3ff"},{"id":"64","color":"e06bd8"},{"id":"79","color":"5fd06a"}],"zones":[{"route":"64","dir":"","c0":-1,"c1":13.4,"r0":-1,"r1":1.5,"to_row":0},{"route":"57","dir":"S","c0":9.5,"c1":11.8,"r0":-1,"r1":1.3,"to_row":0},{"route":"57","dir":"","c0":10.2,"c1":11.2,"r0":5.5,"r1":9.5,"to_col":10.5}],"countdown":[{"route":"29","stop":"Morris St & 5th St","legs":[{"dir":"E","pts":[[-75.19896,39.93553,17.1],[-75.19744,39.9354,16.6],[-75.1976,39.93435,16.0],[-75.19785,39.93317,15.5],[-75.19639,39.93276,15.0],[-75.19478,39.93254,14.5],[-75.1932,39.93236,14.0],[-75.19162,39.93216,13.5],[-75.19005,39.93195,13.0],[-75.18848,39.93175,12.5],[-75.18674,39.93154,11.9],[-75.18508,39.93132,11.4],[-75.18344,39.93111,10.8],[-75.18176,39.93088,10.2],[-75.18018,39.93069,9.6],[-75.17826,39.93046,8.8],[-75.17669,39.93024,8.3],[-75.17513,39.93004,7.8],[-75.17357,39.92984,7.3],[-75.17195,39.92963,6.8],[-75.17042,39.92943,6.3],[-75.16884,39.92923,5.8],[-75.16661,39.92892,4.8],[-75.16504,39.92874,4.2],[-75.16347,39.92853,3.5],[-75.16191,39.92833,2.9],[-75.16032,39.92812,2.2],[-75.15877,39.92791,1.5],[-75.15722,39.92771,0.8],[-75.15566,39.92751,0.4],[-75.15409,39.9273,0.0]]},{"dir":"W","pts":[[-75.14167,39.92531,38.1],[-75.14451,39.92741,36.8],[-75.14686,39.9277,36.1],[-75.14857,39.92794,35.5],[-75.15057,39.92821,35.0],[-75.15202,39.92841,34.5],[-75.15358,39.9286,34.0],[-75.15516,39.92881,33.6],[-75.15672,39.92902,33.1],[-75.15827,39.92923,32.4],[-75.15982,39.92943,31.7],[-75.16143,39.92965,31.0],[-75.16299,39.92985,30.4],[-75.16454,39.93005,29.7],[-75.16611,39.93025,29.0],[-75.16819,39.93052,28.1],[-75.16994,39.93076,27.4],[-75.17153,39.93095,26.8],[-75.1731,39.93115,26.2],[-75.17463,39.93136,25.6],[-75.17621,39.93156,25.0],[-75.17778,39.93176,24.4],[-75.17971,39.93201,23.7],[-75.18126,39.93223,23.1],[-75.18295,39.93243,22.6],[-75.18459,39.93264,22.1],[-75.18628,39.93286,21.6],[-75.188,39.93307,21.0],[-75.18955,39.93327,20.6],[-75.19113,39.93347,20.1],[-75.1927,39.93366,19.6],[-75.19429,39.93387,19.1],[-75.19584,39.93408,18.6],[-75.1974,39.93427,18.2],[-75.19911,39.9345,17.7],[-75.19896,39.93553,17.1]]}]},{"route":"29","stop":"Tasker St & 5th St","legs":[{"dir":"W","pts":[[-75.14167,39.92531,4.0],[-75.14451,39.92741,2.7],[-75.14686,39.9277,2.0],[-75.14857,39.92794,1.5],[-75.15057,39.92821,0.9],[-75.15202,39.92841,0.5],[-75.15358,39.9286,0.0]]},{"dir":"E","pts":[[-75.19896,39.93553,27.0],[-75.19744,39.9354,26.4],[-75.1976,39.93435,25.8],[-75.19785,39.93317,25.3],[-75.19639,39.93276,24.7],[-75.19478,39.93254,24.1],[-75.1932,39.93236,23.5],[-75.19162,39.93216,23.0],[-75.19005,39.93195,22.4],[-75.18848,39.93175,21.8],[-75.18674,39.93154,21.2],[-75.18508,39.93132,20.6],[-75.18344,39.93111,20.0],[-75.18176,39.93088,19.4],[-75.18018,39.93069,18.8],[-75.17826,39.93046,18.0],[-75.17669,39.93024,17.5],[-75.17513,39.93004,17.0],[-75.17357,39.92984,16.6],[-75.17195,39.92963,16.0],[-75.17042,39.92943,15.6],[-75.16884,39.92923,15.0],[-75.16661,39.92892,14.1],[-75.16504,39.92874,13.4],[-75.16347,39.92853,12.7],[-75.16191,39.92833,12.1],[-75.16032,39.92812,11.4],[-75.15877,39.92791,10.7],[-75.15722,39.92771,10.0],[-75.15566,39.92751,9.6],[-75.15409,39.9273,9.2],[-75.15251,39.92708,8.8],[-75.15126,39.92691,8.5],[-75.14926,39.92665,8.0],[-75.14739,39.92641,7.5],[-75.1469,39.92758,7.0],[-75.14511,39.92736,6.4],[-75.14245,39.92438,4.6],[-75.14167,39.92531,4.0]]}]},{"route":"57","stop":"Moyamensing Av & Morris St","legs":[{"dir":"N","pts":[[-75.15573,39.91373,8.0],[-75.15484,39.91459,7.0],[-75.15142,39.91452,5.9],[-75.1512,39.91553,5.5],[-75.15092,39.91681,5.0],[-75.15066,39.91803,4.5],[-75.15038,39.91931,4.0],[-75.15012,39.92055,3.5],[-75.14987,39.92176,3.0],[-75.15096,39.92203,2.6],[-75.15295,39.92228,2.0],[-75.15253,39.92333,1.5],[-75.15204,39.9245,1.0],[-75.15159,39.92572,0.5],[-75.15113,39.92688,0.0]]},{"dir":"S","pts":[[-75.13459,39.99307,44.6],[-75.13494,39.99153,44.0],[-75.13633,39.99123,43.5],[-75.13658,39.99005,43.1],[-75.13698,39.98856,42.5],[-75.13725,39.98711,42.0],[-75.13752,39.98556,41.5],[-75.13792,39.98398,40.9],[-75.1382,39.98239,40.4],[-75.13853,39.9809,39.9],[-75.13884,39.9794,39.3],[-75.13949,39.97642,38.2],[-75.13979,39.97498,37.8],[-75.14002,39.9739,37.4],[-75.14032,39.97267,36.9],[-75.14015,39.97109,36.4],[-75.1396,39.96974,35.7],[-75.14139,39.9698,35.0],[-75.14322,39.96979,34.5],[-75.1436,39.96801,33.8],[-75.14407,39.96574,32.9],[-75.14447,39.96384,32.2],[-75.1447,39.96278,31.8],[-75.14502,39.96119,31.2],[-75.14537,39.95951,30.5],[-75.14575,39.95776,29.9],[-75.14608,39.95613,29.2],[-75.14648,39.95429,28.6],[-75.14685,39.9525,27.9],[-75.14731,39.95048,27.0],[-75.14763,39.94892,26.2],[-75.14801,39.94741,25.5],[-75.14828,39.94613,24.9],[-75.14851,39.94504,24.3],[-75.14881,39.94361,23.6],[-75.14903,39.94271,23.2],[-75.14924,39.9417,22.7],[-75.14942,39.94089,22.3],[-75.14962,39.94001,21.9],[-75.14979,39.93925,21.5],[-75.14999,39.93832,21.0],[-75.15015,39.93765,20.7],[-75.15029,39.937,20.4],[-75.15068,39.93529,19.5],[-75.15087,39.93441,19.0],[-75.14944,39.93403,18.5],[-75.14877,39.93301,17.6],[-75.14938,39.93182,17.1],[-75.1499,39.93065,16.5],[-75.15032,39.92945,16.0],[-75.15075,39.92826,15.4],[-75.15121,39.92706,14.9],[-75.15168,39.92587,14.4],[-75.15215,39.92468,13.8],[-75.15263,39.9235,13.3],[-75.15312,39.92237,12.8],[-75.15379,39.92115,12.1],[-75.15406,39.9199,11.6],[-75.15433,39.91865,11.0],[-75.15457,39.9174,10.5],[-75.15483,39.91616,9.9],[-75.1551,39.91487,9.4],[-75.15648,39.91281,8.0]]}]},{"route":"57","stop":"Moyamensing Av & Morris St","legs":[{"dir":"S","pts":[[-75.11823,40.03063,44.9],[-75.11907,40.0296,44.2],[-75.12005,40.02842,43.4],[-75.12077,40.02756,42.9],[-75.12187,40.02623,42.3],[-75.12322,40.02467,41.5],[-75.12443,40.02326,40.8],[-75.12562,40.0219,40.1],[-75.12687,40.01963,39.5],[-75.12679,40.01861,39.1],[-75.12517,40.0184,38.9],[-75.12551,40.01656,38.4],[-75.12602,40.01401,37.5],[-75.12665,40.01121,36.4],[-75.12737,40.00793,35.1],[-75.13002,40.00716,34.4],[-75.13176,40.00643,33.9],[-75.13215,40.00462,33.3],[-75.13234,40.00369,33.0],[-75.13265,40.00219,32.5],[-75.13297,40.00071,32.1],[-75.1333,39.99919,31.6],[-75.13365,39.99748,31.1],[-75.13396,39.99607,30.6],[-75.13428,39.99459,30.2],[-75.13459,39.99307,29.7],[-75.13494,39.99153,29.1],[-75.13633,39.99123,28.6],[-75.13658,39.99005,28.1],[-75.13698,39.98856,27.6],[-75.13725,39.98711,27.1],[-75.13752,39.98556,26.6],[-75.13792,39.98398,26.0],[-75.1382,39.98239,25.4],[-75.13853,39.9809,24.9],[-75.13884,39.9794,24.4],[-75.13949,39.97642,23.3],[-75.13979,39.97498,22.8],[-75.14002,39.9739,22.4],[-75.14032,39.97267,22.0],[-75.14015,39.97109,21.5],[-75.1396,39.96974,20.8],[-75.14139,39.9698,20.1],[-75.14322,39.96979,19.5],[-75.1436,39.96801,18.9],[-75.14407,39.96574,18.0],[-75.14447,39.96384,17.3],[-75.1447,39.96278,16.9],[-75.14502,39.96119,16.3],[-75.14537,39.95951,15.6],[-75.14575,39.95776,14.9],[-75.14608,39.95613,14.3],[-75.14648,39.95429,13.6],[-75.14685,39.9525,12.9],[-75.14731,39.95048,12.1],[-75.14763,39.94892,11.3],[-75.14801,39.94741,10.6],[-75.14828,39.94613,9.9],[-75.14851,39.94504,9.4],[-75.14881,39.94361,8.7],[-75.14903,39.94271,8.3],[-75.14924,39.9417,7.8],[-75.14942,39.94089,7.4],[-75.14962,39.94001,6.9],[-75.14979,39.93925,6.6],[-75.14999,39.93832,6.1],[-75.15015,39.93765,5.8],[-75.15029,39.937,5.5],[-75.15068,39.93529,4.6],[-75.15087,39.93441,4.1],[-75.14944,39.93403,3.6],[-75.14877,39.93301,2.7],[-75.14938,39.93182,2.1],[-75.1499,39.93065,1.6],[-75.15032,39.92945,1.1],[-75.15075,39.92826,0.5],[-75.15121,39.92706,0.0]]}]},{"route":"47","stop":"7th St & Morris St","legs":[{"dir":"N","pts":[[-75.15573,39.91373,8.3],[-75.15657,39.91504,7.3],[-75.15972,39.91556,6.0],[-75.15948,39.91661,5.4],[-75.15922,39.91786,4.8],[-75.15894,39.91911,4.2],[-75.15866,39.92036,3.5],[-75.15841,39.9216,2.9],[-75.15814,39.92278,2.3],[-75.15786,39.92403,1.7],[-75.15761,39.92526,1.1],[-75.15732,39.92647,0.6],[-75.15706,39.92769,0.0]]},{"dir":"S","pts":[[-75.14718,39.98356,44.7],[-75.14749,39.98208,44.0],[-75.14784,39.9806,43.4],[-75.14815,39.9791,42.7],[-75.14848,39.97758,42.1],[-75.1486,39.97698,41.8],[-75.14878,39.97617,41.5],[-75.1491,39.97473,40.8],[-75.14941,39.97335,40.2],[-75.1497,39.97214,39.7],[-75.14884,39.97182,39.4],[-75.14904,39.9706,38.8],[-75.14985,39.97057,38.3],[-75.15059,39.96804,37.1],[-75.15114,39.9656,36.0],[-75.15134,39.96461,35.5],[-75.15157,39.96358,35.0],[-75.1518,39.96253,34.5],[-75.15187,39.96168,34.2],[-75.15194,39.95969,33.2],[-75.15213,39.95844,32.7],[-75.15281,39.95519,31.1],[-75.15302,39.9542,30.7],[-75.15322,39.9533,30.3],[-75.15362,39.95134,29.3],[-75.15398,39.94971,28.4],[-75.15438,39.94786,27.5],[-75.15455,39.94709,27.1],[-75.15483,39.94582,26.4],[-75.1551,39.9444,25.7],[-75.15533,39.94352,25.2],[-75.15556,39.94248,24.7],[-75.15573,39.94164,24.3],[-75.15596,39.94066,23.8],[-75.15617,39.93967,23.2],[-75.15638,39.93867,22.7],[-75.15669,39.93729,22.0],[-75.15695,39.93605,21.3],[-75.15713,39.93521,20.8],[-75.15737,39.93415,20.2],[-75.15764,39.93295,19.6],[-75.1579,39.93172,18.9],[-75.1582,39.9305,18.3],[-75.15845,39.92928,17.6],[-75.15873,39.92806,17.0],[-75.159,39.92684,16.3],[-75.15928,39.9256,15.7],[-75.15952,39.9244,15.0],[-75.1598,39.92319,14.3],[-75.16008,39.92196,13.8],[-75.16033,39.92074,13.2],[-75.1606,39.91947,12.7],[-75.16087,39.91823,12.2],[-75.16117,39.91698,11.6],[-75.16141,39.91571,11.1],[-75.15965,39.91522,10.4],[-75.1565,39.9148,9.4],[-75.15648,39.91281,8.3]]}]},{"route":"47","stop":"8th St & Morris St","legs":[{"dir":"S","pts":[[-75.13325,40.02437,44.5],[-75.13358,40.02282,43.7],[-75.1341,40.02042,43.0],[-75.13457,40.0182,42.3],[-75.1349,40.0167,41.8],[-75.13525,40.01512,41.3],[-75.1356,40.01353,40.8],[-75.13592,40.01206,40.4],[-75.13625,40.01055,39.9],[-75.13742,40.00938,39.4],[-75.13889,40.0078,38.7],[-75.13926,40.00613,38.0],[-75.13958,40.00462,37.4],[-75.13974,40.00393,37.1],[-75.14015,40.00202,36.3],[-75.14058,40.00006,35.5],[-75.14093,39.99849,34.9],[-75.14125,39.997,34.3],[-75.14158,39.99553,33.7],[-75.1419,39.99401,33.0],[-75.14225,39.99245,32.3],[-75.14259,39.99085,31.6],[-75.14293,39.98935,31.0],[-75.14325,39.98785,30.3],[-75.14359,39.98634,29.6],[-75.14392,39.98483,28.9],[-75.14534,39.98495,28.4],[-75.14691,39.9849,27.7],[-75.14718,39.98356,27.2],[-75.14749,39.98208,26.6],[-75.14784,39.9806,26.1],[-75.14815,39.9791,25.5],[-75.14848,39.97758,24.9],[-75.1486,39.97698,24.7],[-75.14878,39.97617,24.4],[-75.1491,39.97473,23.9],[-75.14941,39.97335,23.4],[-75.1497,39.97214,22.9],[-75.14884,39.97182,22.6],[-75.14904,39.9706,22.1],[-75.14985,39.97057,21.7],[-75.15059,39.96804,20.5],[-75.15114,39.9656,19.4],[-75.15134,39.96461,18.9],[-75.15157,39.96358,18.4],[-75.1518,39.96253,18.0],[-75.15187,39.96168,17.6],[-75.15194,39.95969,16.7],[-75.15213,39.95844,16.1],[-75.15281,39.95519,14.6],[-75.15302,39.9542,14.1],[-75.15322,39.9533,13.7],[-75.15362,39.95134,12.7],[-75.15398,39.94971,11.8],[-75.15438,39.94786,10.7],[-75.15455,39.94709,10.2],[-75.15483,39.94582,9.5],[-75.1551,39.9444,8.7],[-75.15533,39.94352,8.2],[-75.15556,39.94248,7.5],[-75.15573,39.94164,7.1],[-75.15596,39.94066,6.5],[-75.15617,39.93967,5.9],[-75.15638,39.93867,5.3],[-75.15669,39.93729,4.5],[-75.15695,39.93605,3.7],[-75.15713,39.93521,3.3],[-75.15737,39.93415,2.8],[-75.15764,39.93295,2.3],[-75.1579,39.93172,1.7],[-75.1582,39.9305,1.1],[-75.15845,39.92928,0.6],[-75.15873,39.92806,0.0]]}]}]};
+var SNAPSHOT = {"at":1796050121943,"buses":{"4":[{"id":"7436","dir":"Northbound","lon":-75.152675,"lat":40.00224},{"id":"7348","dir":"Southbound","lon":-75.171481,"lat":39.916555},{"id":"7473","dir":"Southbound","lon":-75.141791,"lat":40.012952},{"id":"3553","dir":"Southbound","lon":-75.165555,"lat":39.943838},{"id":"3087","dir":"Northbound","lon":-75.172287,"lat":39.912202},{"id":"8521","dir":"Northbound","lon":-75.160293,"lat":39.967283}],"7":[{"id":"3441","dir":"Northbound","lon":-75.182576,"lat":39.974483},{"id":"3430","dir":"Northbound","lon":-75.146668,"lat":39.924991},{"id":"3430","dir":"Southbound","lon":-75.146668,"lat":39.924991},{"id":"3526","dir":"Southbound","lon":-75.179326,"lat":39.947334},{"id":"8539","dir":"Northbound","lon":-75.182504,"lat":39.927175},{"id":"3536","dir":"Southbound","lon":-75.188325,"lat":39.981193}],"29":[{"id":"3122","dir":"Westbound","lon":-75.1731,"lat":39.93109},{"id":"8534","dir":"Eastbound","lon":-75.159134,"lat":39.928028},{"id":"3561","dir":"Eastbound","lon":-75.147138,"lat":39.926565},{"id":"8520","dir":"Eastbound","lon":-75.194064,"lat":39.932557}],"45":[{"id":"3557","dir":"Southbound","lon":-75.166853,"lat":39.919966},{"id":"3554","dir":"Northbound","lon":-75.173101,"lat":39.908585},{"id":"3439","dir":"Northbound","lon":-75.157516,"lat":39.955466},{"id":"3437","dir":"Southbound","lon":-75.160266,"lat":39.950578},{"id":"3588","dir":"Northbound","lon":-75.162181,"lat":39.933905}],"47":[{"id":"3312","dir":"Northbound","lon":-75.129856,"lat":40.039383},{"id":"3822","dir":"Northbound","lon":-75.155787,"lat":39.933837},{"id":"3794","dir":"Southbound","lon":-75.147223,"lat":39.982933},{"id":"3328","dir":"Southbound","lon":-75.136916,"lat":40.009591},{"id":"3329","dir":"Northbound","lon":-75.131111,"lat":40.033605},{"id":"8537","dir":"Northbound","lon":-75.153517,"lat":39.943962},{"id":"3797","dir":"Northbound","lon":-75.153694,"lat":39.943423},{"id":"3569","dir":"Southbound","lon":-75.14882,"lat":39.97113},{"id":"3567","dir":"Southbound","lon":-75.148474,"lat":39.977258},{"id":"3556","dir":"Southbound","lon":-75.128489,"lat":40.045825},{"id":"3585","dir":"Northbound","lon":-75.139237,"lat":39.996533},{"id":"8535","dir":"Northbound","lon":-75.15593,"lat":39.932978},{"id":"3529","dir":"Southbound","lon":-75.14803,"lat":39.979023},{"id":"3434","dir":"Southbound","lon":-75.13407,"lat":40.020321},{"id":"8461","dir":"Northbound","lon":-75.14716,"lat":39.975699},{"id":"8525","dir":"Northbound","lon":-75.15641,"lat":39.91312}],"57":[{"id":"3776","dir":"Northbound","lon":-75.129327,"lat":39.998277},{"id":"3820","dir":"Northbound","lon":-75.149899,"lat":39.930465},{"id":"8634","dir":"Southbound","lon":-75.137996,"lat":40.042129},{"id":"3593","dir":"Southbound","lon":-75.144905,"lat":39.961285},{"id":"3442","dir":"Northbound","lon":-75.122962,"lat":40.048885},{"id":"3584","dir":"Southbound","lon":-75.12322,"lat":40.024611},{"id":"3548","dir":"Northbound","lon":-75.125752,"lat":40.021593},{"id":"3099","dir":"Northbound","lon":-75.14866,"lat":39.937195}],"64":[{"id":"3089","dir":"Eastbound","lon":-75.178427,"lat":39.939268},{"id":"3116","dir":"Westbound","lon":-75.218563,"lat":39.96648},{"id":"3386","dir":"Eastbound","lon":-75.218848,"lat":39.94804},{"id":"3576","dir":"Westbound","lon":-75.1417,"lat":39.92528},{"id":"3586","dir":"Eastbound","lon":-75.215576,"lat":39.969144},{"id":"3581","dir":"Eastbound","lon":-75.152509,"lat":39.93477},{"id":"3574","dir":"Westbound","lon":-75.220742,"lat":39.977208}],"79":[{"id":"3114","dir":"Westbound","lon":-75.198815,"lat":39.9568},{"id":"3114","dir":"Eastbound","lon":-75.198815,"lat":39.9568},{"id":"3546","dir":"Westbound","lon":-75.16938,"lat":39.924362},{"id":"3580","dir":"Eastbound","lon":-75.161541,"lat":39.923346},{"id":"3589","dir":"Westbound","lon":-75.198098,"lat":39.956457}]},"detours":{"4":[["10th St & Duncannon Ave","10th St & Duncannon Ave","Mon - Feri 7am -4pm until 12/31/26 SB via 10th St L - Duncannon Ave R - 9th St Reg Rt"],["Broad St & Arch St","Broad St & Arch St","24/7 Mon - Sun until 12/31/26 discontinued bus stop NB Broad St & Arch St"],["9th & Loudon","9th & Loudon","Until 01/01/27 Discontinue far side side stop @ 9th & Loudon. Accomodate near side stop."]],"7":[["27th St & Girard Ave","29th St Btwn Cecil B Moore & Jefferson","Mon - Fri 8am - 4pm until 12/4/26 NB via 27th St L - Girard Ave R - 33rd St R - Cecil B Moore Ave L - 29th St Reg Rt"],["29th St & Glenwood Ave","29th St Btwn Cecil B Moore & Jefferson","Mon - Fri 8am - 4pm until 12/4/26 SB via 29th St R - Glenwood Ave R - Oxford St L - 33rd St L - Girard Ave R - 29th St Reg Rt"]],"29":[],"45":[],"47":[["7th & Berks","On 7th btwn Norris & Diamond","24/7 until 12pm on 11-30- 26 NB via 7th R - Berks L - 5th Reg Rt"],["7th & Washington Ave","7th & Washington Ave","24/7 until 12-03-2026 NB via 7th Street R - Washington L - 3rd L - Lombard R - 7th"],["6TH ERIE","6TH ERIE","24/7 until 1/31/2027 SB via 6th St L - Erie Ave R - 2nd St R - Glenwood Ave L - 6th St Reg Rt"],["8th & Christian St","8th & Dickinson","Until 4pm 12/1/26 SB via 8th St L - Christian St R - Moyamensing Ave R - Snyder Ave L - 4th St R - Oregon Ave Into Whitman Plaza"]],"57":[],"64":[["2nd & Washington","2nd & Washington","Discontinued Transit Stop EB at 2nd & Washington until 12-31-2026"],["48th & Brown","49th & Westminster","WB via 48th L-Brown R-49th R-Westminster Reg Rt"],["","","Discontinued transit stops EB 4th & Washington Moyamensing & Washington"],["","","Discontinued transit stop WB Front & Ellsworth"],["32nd & Grays Ferry","","Until 23:59 on 12/31/26 Discontinued transit stops @ 32nd & Grays Ferry Eastbound"],["32nd & Grays Ferry","","Until 23:59 on 12/31/26 Discontinued transit stops @ 32nd & Grays Ferry Westbound"]],"79":[["Graysferry & Washington","29th & Reed","7am - 3pm weekdays until 11/30/26 EB via Graysferry R-Washington R-25th R-Snyder L-29th R-Vare R-Snyder Reg Rt"],["32nd & Grays Ferry","","Until 23:59 on 12/31/26 Discontinued transit stops @ 32nd & Grays Ferry Westbound"],["32nd & Grays Ferry","","Until 23:59 on 12/31/26 Discontinued transit stops @ 32nd & Grays Ferry Eastbound"]]}};
+
+// ---- board geometry, matching board/make_board.py ----
+var PITCH = 1.5, X0 = 2.75, Y0 = 3.3;
+var COLS = ['BROAD','13TH','12TH','11TH','10TH','9TH','8TH','7TH','6TH','5TH','4TH','3RD','2ND','FRONT'];
+var ROWS = ['WASHINGTON','ELLSWORTH','FEDERAL','WHARTON','REED','DICKINSON','TASKER','MORRIS','MOORE','MIFFLIN','McKEAN','SNYDER'];
+var STEPS = ['20+','20','15','10','6','4','2','DUE'];
+var TAPE = {
+  '4':  [0, [[[0,-0.3],[0,11.5]]]],
+  '7':  [-0.07, [[[13.5,11],[13,11],[13,4],[13.5,4]], [[13.5,6],[13.5,11]]]],
+  '29': [0, [[[-0.3,7],[13,7],[13,6],[13.5,6]], [[13.5,6],[-0.3,6]]]],
+  '45': [0, [[[2,-0.3],[2,11.5]], [[3,11.5],[3,6],[4,4],[3,4],[3,-0.3]]]],
+  '47': [0, [[[6,-0.3],[6,11.5]], [[7,11.5],[7,-0.3]]]],
+  '57': [-0.07, [[[10,-0.3],[10,0],[11.5,0],[11,3],[11,5],[10.5,6],[10.5,9],[10,10],[10,11.5]], [[12,11.5],[12,11],[10,11],[10,10]], [[11,5],[11,-0.3]]]],
+  '64': [0.07, [[[-0.3,0],[13,0],[13,4],[13.5,4]]]],
+  '79': [0.07, [[[-0.3,11],[13.5,11]]]]
+};
+function gx(c) { return X0 + PITCH * c; }
+function gy(r) { return Y0 + PITCH * r; }
+var street = [];
+for (var j = 0; j < 12; j++) for (var i = 0; i < 14; i++) street.push({c: i, r: j});
+[6, 7, 8, 9].forEach(function (r) { street.push({c: 10.5, r: r}); });
+var routes = CONFIG.routes;                              // key slots, in order
+var slotOf = {}; routes.forEach(function (r, n) { slotOf[r.id] = n; });
+function keyPos(n) { return {x: 1.2 + 5.5 * (n % 4), y: 21.47 + 0.9 * Math.floor(n / 4)}; }
+var CY = 24.45;
+
+// ---- the same logic as firmware/src/core/core.h ----
+var A = [[601.5772301207958, -130.05856085499516, 50412.71398664176], [-120.13102108621885, -815.8229725579321, 23552.228805287905]];
+function washingtonRow(c) {
+  var k = [[-0.7,-0.13],[3,-0.24],[9.9,0.86],[13.1,0.78]];
+  if (c <= k[0][0]) return k[0][1];
+  for (var i = 1; i < 4; i++) if (c <= k[i][0]) return k[i-1][1] + (k[i][1] - k[i-1][1]) * (c - k[i-1][0]) / (k[i][0] - k[i-1][0]);
+  return k[3][1];
+}
+function toGrid(lon, lat, route, dir) {
+  var p = {c: lon * A[0][0] + lat * A[0][1] + A[0][2], r: lon * A[1][0] + lat * A[1][1] + A[1][2]};
+  if (p.r < 0.94) { var w = washingtonRow(p.c); p.r = p.r <= w ? p.r - w : (p.r - w) / (0.94 - w); }
+  CONFIG.zones.forEach(function (z) {
+    if (z.route !== route || (z.dir && z.dir !== dir)) return;
+    if (p.c < z.c0 || p.c > z.c1 || p.r < z.r0 || p.r > z.r1) return;
+    if (z.to_col != null) p.c = z.to_col;
+    if (z.to_row != null) p.r = z.to_row;
+  });
+  return p;
+}
+function snap(p) {
+  var c = p.c > 13 && p.c <= 13.75 ? 13 : p.c, best = -1, bd = 0.64;
+  street.forEach(function (l, i) { var d = (c - l.c) * (c - l.c) + (p.r - l.r) * (p.r - l.r); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function lampBehind(lamp, dir) {
+  var p = {c: street[lamp].c, r: street[lamp].r};
+  if (dir === 'N') p.r += 1; else if (dir === 'S') p.r -= 1; else if (dir === 'E') p.c -= 1; else if (dir === 'W') p.c += 1; else return -1;
+  var b = snap(p); return b === lamp ? -1 : b;
+}
+function minutesAlong(leg, lon, lat) {
+  var kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540, best = 200 * 200, minutes = -1, pts = leg.pts;
+  for (var i = 0; i + 1 < pts.length; i++) {
+    var vx = (pts[i+1][0] - pts[i][0]) * kx, vy = (pts[i+1][1] - pts[i][1]) * ky;
+    var px = (lon - pts[i][0]) * kx, py = (lat - pts[i][1]) * ky, len2 = vx * vx + vy * vy;
+    var raw = len2 > 0 ? (px * vx + py * vy) / len2 : 0, t = Math.max(0, Math.min(1, raw));
+    var dx = px - t * vx, dy = py - t * vy, d2 = dx * dx + dy * dy;
+    if (d2 >= best) continue;
+    best = d2;
+    var past = i + 2 === pts.length && (raw - 1) * Math.sqrt(len2) > 40;
+    minutes = past ? -1 : pts[i][2] + t * (pts[i+1][2] - pts[i][2]);
+  }
+  return minutes;
+}
+function countdownStep(m) {
+  if (m < 0) return -1;
+  var limit = [20, 15, 10, 6, 4, 2, 1], step = 0;
+  for (var i = 0; i < 7; i++) if (m <= limit[i]) step = i + 1;
+  return step;
+}
+function onBoard(text) {
+  var NS = ['BROAD','13TH','12TH','11TH','10TH','9TH','8TH','7TH','6TH','5TH','4TH','3RD','2ND','FRONT','MOYAMENSING','WATER'];
+  var EW = ['WASHINGTON','ELLSWORTH','FEDERAL','WHARTON','REED','DICKINSON','TASKER','MORRIS','MOORE','MIFFLIN','MCKEAN','SNYDER'];
+  var toks = String(text || '').toUpperCase().split(/[^A-Z0-9]+/);
+  if (toks.indexOf('LANE') >= 0 || toks.indexOf('LN') >= 0) return false;
+  var ns = toks.some(function (t) { return NS.indexOf(t) >= 0; }), ew = toks.some(function (t) { return EW.indexOf(t) >= 0; });
+  return (ns && ew) || (toks.indexOf('PASSYUNK') >= 0 && (ns || ew));
+}
+function isStopNotice(msg) { var m = String(msg || '').toLowerCase(); return m.indexOf('discontinu') >= 0 && m.indexOf(' via ') < 0; }
+function dirLetter(s) { var ch = String(s || '').charAt(0).toUpperCase(); return 'NSEW'.indexOf(ch) >= 0 && ch ? ch : ''; }
+
+// ---- state ----
+var seen = {};                 // bus id -> {slot, dir, lon, lat, lamp, tail}
+var detour = routes.map(function () { return false; });
+var lastOk = 0, mode = 'loading', snapshotAt = 0;
+
+function takeBuses(route, list) {
+  var slot = slotOf[route], now = {};
+  list.forEach(function (b) {
+    var id = route + ':' + b.id, dir = dirLetter(b.dir), lamp = snap(toGrid(b.lon, b.lat, route, dir)), s = seen[id];
+    if (!s) s = seen[id] = {lamp: -2, tail: -1};
+    if (s.lamp !== lamp) {
+      var near = s.lamp >= 0 && lamp >= 0 && Math.pow(street[s.lamp].c - street[lamp].c, 2) + Math.pow(street[s.lamp].r - street[lamp].r, 2) <= 2.56;
+      s.tail = near ? s.lamp : (lamp >= 0 ? lampBehind(lamp, dir) : -1);
+      s.lamp = lamp;
+    }
+    s.slot = slot; s.dir = dir; s.lon = b.lon; s.lat = b.lat; now[id] = 1;
+  });
+  Object.keys(seen).forEach(function (id) { if (id.indexOf(route + ':') === 0 && !now[id]) delete seen[id]; });
+}
+function takeDetours(route, notices) {
+  detour[slotOf[route]] = notices.some(function (d) { return !isStopNotice(d[2]) && (onBoard(d[0]) || onBoard(d[1])); });
+}
+
+// ---- drawing ----
+var NS_ = 'http://www.w3.org/2000/svg', svg = document.getElementById('board');
+function el(name, attrs, text) {
+  var e = document.createElementNS(NS_, name);
+  Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+  if (text != null) e.textContent = text;
+  svg.appendChild(e); return e;
+}
+function label(x, y, s, size, anchor, fill, weight) {
+  return el('text', {x: x, y: y, 'font-size': size, 'text-anchor': anchor || 'start', fill: fill || '#eadfc2', 'font-weight': weight || 600,
+                     'font-family': "'Barlow Condensed','Arial Narrow',sans-serif", 'letter-spacing': 0.02}, s);
+}
+function lamp(x, y) {            // socket plus a glow and core that render() colours
+  el('circle', {cx: x, cy: y, r: 0.31, fill: 'none', stroke: '#eadfc2', 'stroke-opacity': 0.4, 'stroke-width': 0.012});
+  el('circle', {cx: x, cy: y, r: 0.236, fill: '#0b1815'});
+  var glow = el('circle', {cx: x, cy: y, r: 0.44, fill: 'none', opacity: 0.35});
+  var core = el('circle', {cx: x, cy: y, r: 0.2, fill: 'none'});
+  return function (color, level) {
+    if (!color) { glow.setAttribute('fill', 'none'); core.setAttribute('fill', 'none'); return; }
+    glow.setAttribute('fill', level < 1 ? 'none' : color);
+    core.setAttribute('fill', color); core.setAttribute('opacity', level);
+  };
+}
+el('rect', {x: 0, y: 0, width: 24, height: 30, fill: '#1d3530'});
+label(1, 1.45, 'SOUTH PHILADELPHIA SURFACE LINES', 0.8, 'start', '#eadfc2', 700).setAttribute('letter-spacing', 0.07);
+el('path', {d: 'M1 1.95H23', stroke: '#c9a24a', 'stroke-width': 0.02});
+COLS.forEach(function (n, i) { label(gx(i), gy(0) - 0.62, n, 0.28, 'middle'); });
+ROWS.forEach(function (n, j) { label(gx(0) - 0.62, gy(j) + 0.095, n, 0.28, 'end'); });
+routes.forEach(function (r) {
+  var t = TAPE[r.id]; if (!t) return;
+  t[1].forEach(function (path) {
+    el('path', {d: path.map(function (p, i) { return (i ? 'L' : 'M') + (gx(p[0]) + t[0]) + ' ' + (gy(p[1]) + t[0]); }).join(''),
+                fill: 'none', stroke: '#' + r.color, 'stroke-width': 0.07, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.55});
+  });
+});
+var setStreet = street.map(function (l) { return lamp(gx(l.c), gy(l.r)); });
+el('circle', {cx: gx(9), cy: gy(7), r: 0.43, fill: 'none', stroke: '#c9a24a', 'stroke-width': 0.05});
+label(gx(9.5), gy(6.5) + 0.06, 'HOME', 0.2, 'middle', '#c9a24a', 700);
+var setKey = [], setDetour = [];
+routes.forEach(function (r, n) {
+  var k = keyPos(n);
+  setKey.push(lamp(k.x + 0.3, k.y));
+  el('rect', {x: k.x + 0.75, y: k.y - 0.27, width: 3, height: 0.54, fill: '#efe5cc', stroke: '#c9a24a', 'stroke-width': 0.03});
+  label(k.x + 2.25, k.y + 0.125, 'ROUTE ' + r.id, 0.35, 'middle', '#2b2a26', 700);
+  setDetour.push(lamp(k.x + 4.2, k.y));
+  label(k.x + 4.2, k.y + 0.52, 'DETOUR', 0.165, 'middle');
+});
+el('path', {d: 'M1 ' + (CY - 0.95) + 'H23', stroke: '#c9a24a', 'stroke-width': 0.02});
+label(9.6, CY - 0.5, 'MINUTES', 0.21, 'end');
+STEPS.forEach(function (s, k) { label(10.6 + 1.6 * k, CY - 0.47, s, 0.42, 'middle', '#eadfc2', 700); });
+var DIRNAME = {N: 'NORTH', S: 'SOUTH', E: 'EAST', W: 'WEST'};
+var rowName = CONFIG.countdown.map(function (row) { return row.route + ' ' + DIRNAME[row.legs[0].dir] + '  ·  ' + row.stop.replace(/ (St|Av)\b/g, '').toUpperCase(); });
+var setCount = CONFIG.countdown.map(function (row, r) {
+  var y = CY + 0.85 * r;
+  el('rect', {x: 1, y: y - 0.27, width: 7.5, height: 0.54, fill: '#efe5cc', stroke: '#c9a24a', 'stroke-width': 0.03});
+  label(1.2, y + 0.1, rowName[r], 0.24, 'start', '#2b2a26', 700);
+  return STEPS.map(function (s, k) { return lamp(10.6 + 1.6 * k, y); });
+});
+
+var AMBER = '#ffb347', readout = document.getElementById('readout'), statusEl = document.getElementById('status');
+function render() {
+  var turn = Math.floor(Date.now() / 1000), here = street.map(function () { return []; }), tails = street.map(function () { return -1; }), onBoardCount = 0;
+  Object.keys(seen).forEach(function (id) {
+    var s = seen[id];
+    if (s.lamp >= 0) { here[s.lamp].push(s.slot); onBoardCount++; }
+    if (s.tail >= 0 && tails[s.tail] < 0) tails[s.tail] = s.slot;
+  });
+  street.forEach(function (l, i) {
+    if (here[i].length) setStreet[i]('#' + routes[here[i][turn % here[i].length]].color, 1);
+    else if (tails[i] >= 0) setStreet[i]('#' + routes[tails[i]].color, 0.28);
+    else setStreet[i](null);
+  });
+  routes.forEach(function (r, n) { setKey[n]('#' + r.color, 0.8); setDetour[n](detour[n] ? AMBER : null, 1); });
+  var rowsHtml = [];
+  CONFIG.countdown.forEach(function (row, r) {
+    var best = -1;
+    Object.keys(seen).forEach(function (id) {
+      var s = seen[id]; if (s.slot !== slotOf[row.route]) return;
+      row.legs.forEach(function (leg) {
+        if (leg.dir !== s.dir) return;
+        var m = minutesAlong(leg, s.lon, s.lat);
+        if (m >= 0 && (best < 0 || m < best)) best = m;
+      });
+    });
+    var step = countdownStep(best);
+    setCount[r].forEach(function (set, k) { set(k === step ? AMBER : null, 1); });
+    rowsHtml.push([rowName[r].replace('  ·  ', ', '), step < 0 ? 'no bus on its way' : (best <= 1 ? 'due' : Math.round(best) + ' min') + ' (lamp ' + STEPS[step] + ')']);
+  });
+  readout.textContent = '';
+  rowsHtml.forEach(function (r) {
+    var tr = document.createElement('tr'), th = document.createElement('th'), td = document.createElement('td');
+    th.textContent = r[0]; td.textContent = r[1]; tr.appendChild(th); tr.appendChild(td); readout.appendChild(tr);
+  });
+  if (mode === 'live') {
+    statusEl.className = '';
+    statusEl.textContent = 'Live from SEPTA · updated ' + Math.round((Date.now() - lastOk) / 1000) + ' s ago · ' + onBoardCount + ' buses on the board';
+  } else if (mode === 'snapshot') {
+    statusEl.className = 'snapshot';
+    statusEl.textContent = 'Snapshot from ' + new Date(snapshotAt).toLocaleString() + ' · ' + onBoardCount + ' buses on the board. This page cannot reach SEPTA from inside Claude; open the downloaded file in a browser for live data.';
+  }
+}
+
+// ---- data: live through SEPTA's script-callback interface, else the snapshot built into the page ----
+var cbCount = 0;
+function jsonp(url) {
+  return new Promise(function (resolve, reject) {
+    var name = '__septa' + (cbCount++), s = document.createElement('script');
+    var timer = setTimeout(function () { done(); reject(new Error('timeout')); }, 12000);
+    function done() { clearTimeout(timer); delete window[name]; s.remove(); }
+    window[name] = function (data) { done(); resolve(data); };
+    s.onerror = function () { done(); reject(new Error('blocked')); };
+    s.src = url + '&callback=' + name;
+    document.head.appendChild(s);
+  });
+}
+function loadSnapshot() {
+  if (!SNAPSHOT) { statusEl.textContent = 'No bus data available.'; return; }
+  mode = 'snapshot'; snapshotAt = SNAPSHOT.at;
+  Object.keys(SNAPSHOT.buses).forEach(function (route) { takeBuses(route, SNAPSHOT.buses[route]); });
+  Object.keys(SNAPSHOT.detours).forEach(function (route) { takeDetours(route, SNAPSHOT.detours[route]); });
+  render();
+}
+var tick = 0;
+function poll() {
+  var route = routes[tick % routes.length].id, first = tick < routes.length;
+  jsonp('https://www3.septa.org/api/TransitView/index.php?route=' + encodeURIComponent(route)).then(function (data) {
+    if (mode !== 'live') { seen = {}; mode = 'live'; }
+    takeBuses(route, (data.bus || []).map(function (b) { return {id: b.VehicleID || b.label, dir: b.Direction, lon: parseFloat(b.lng), lat: parseFloat(b.lat)}; })
+      .filter(function (b) { return b.lon && b.lat; }));
+    lastOk = Date.now(); render();
+    if (first || tick % (routes.length * 25) < routes.length)
+      jsonp('https://www3.septa.org/api/BusDetours/index.php?route=' + encodeURIComponent(route)).then(function (d) {
+        var notices = [];
+        (d || []).forEach(function (e) { (e.route_info || []).forEach(function (i) { notices.push([i.start_location, i.end_location, i.current_message]); }); });
+        takeDetours(route, notices); render();
+      }).catch(function () {});
+    tick++; setTimeout(poll, first ? 300 : 3000);
+  }).catch(function () {
+    if (mode !== 'live') { if (mode === 'loading') loadSnapshot(); return; }   // blocked here: stay on the snapshot
+    tick++; setTimeout(poll, 3000);
+  });
+}
+render();
+poll();
+setInterval(render, 1000);
+})();
+</script>
+</body></html>

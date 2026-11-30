@@ -1,0 +1,303 @@
+<title>Bus Board Live Preview</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: the board itself, drawn to the print's proportions, with a status line above and a plain-text readout below. */
+:root {
+  --bg: #f3f1ea; --fg: #1f2623; --muted: #55605a; --rule: #cfd2c8; --panel: #fbfaf6; --accent: #1d4a40; --warn: #8a4b12;
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif; --body: 'Inter', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14201c; --fg: #e9e5d6; --muted: #a9b3ab; --rule: #33443e; --panel: #1b2a25; --accent: #c9a24a; --warn: #e6b06a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #14201c; --fg: #e9e5d6; --muted: #a9b3ab; --rule: #33443e; --panel: #1b2a25; --accent: #c9a24a; --warn: #e6b06a; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 16px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 48px; }
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+h1 { font: 700 2.2rem/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; margin: 0; }
+h2 { font: 700 1.2rem/1.1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; margin: 0; color: var(--accent); }
+p { margin: 0; }
+#status { font-weight: 600; }
+#status.snapshot { color: var(--warn); }
+.note { color: var(--muted); font-size: 0.93rem; max-width: 64ch; }
+.frame { background: #4a2f1e; padding: 2.2%; border-radius: 6px; }
+svg { display: block; width: 100%; height: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; font-variant-numeric: tabular-nums; }
+td, th { text-align: left; padding: 8px 14px; border-top: 1px solid var(--rule); }
+tr:first-child td, tr:first-child th { border-top: 0; }
+th { font-weight: 600; }
+section { display: flex; flex-direction: column; gap: 10px; }
+</style>
+
+<main>
+  <h1>Bus Board Live Preview</h1>
+  <p id="status">Loading bus positions…</p>
+  <div class="frame"><svg id="board" viewBox="0 0 24 30" role="img" aria-label="The bus lamp board with lamps lit where buses are now"></svg></div>
+  <section>
+    <h2>Minutes to next bus</h2>
+    <table id="readout"></table>
+  </section>
+  <p class="note">Bright lamp: a bus, in its route's colour. Dim lamp next to it: the corner it just left. Amber lamp in the key: a detour reported on streets in the map. The route lines stand in for the chart tape and never light up.</p>
+</main>
+
+<script>
+(function () {
+'use strict';
+var CONFIG = /*CONFIG*/null;
+var SNAPSHOT = /*SNAPSHOT*/null;
+
+// ---- board geometry, matching board/make_board.py ----
+var PITCH = 1.5, X0 = 2.75, Y0 = 3.3;
+var COLS = ['BROAD','13TH','12TH','11TH','10TH','9TH','8TH','7TH','6TH','5TH','4TH','3RD','2ND','FRONT'];
+var ROWS = ['WASHINGTON','ELLSWORTH','FEDERAL','WHARTON','REED','DICKINSON','TASKER','MORRIS','MOORE','MIFFLIN','McKEAN','SNYDER'];
+var STEPS = ['20+','20','15','10','6','4','2','DUE'];
+var TAPE = {
+  '4':  [0, [[[0,-0.3],[0,11.5]]]],
+  '7':  [-0.07, [[[13.5,11],[13,11],[13,4],[13.5,4]], [[13.5,6],[13.5,11]]]],
+  '29': [0, [[[-0.3,7],[13,7],[13,6],[13.5,6]], [[13.5,6],[-0.3,6]]]],
+  '45': [0, [[[2,-0.3],[2,11.5]], [[3,11.5],[3,6],[4,4],[3,4],[3,-0.3]]]],
+  '47': [0, [[[6,-0.3],[6,11.5]], [[7,11.5],[7,-0.3]]]],
+  '57': [-0.07, [[[10,-0.3],[10,0],[11.5,0],[11,3],[11,5],[10.5,6],[10.5,9],[10,10],[10,11.5]], [[12,11.5],[12,11],[10,11],[10,10]], [[11,5],[11,-0.3]]]],
+  '64': [0.07, [[[-0.3,0],[13,0],[13,4],[13.5,4]]]],
+  '79': [0.07, [[[-0.3,11],[13.5,11]]]]
+};
+function gx(c) { return X0 + PITCH * c; }
+function gy(r) { return Y0 + PITCH * r; }
+var street = [];
+for (var j = 0; j < 12; j++) for (var i = 0; i < 14; i++) street.push({c: i, r: j});
+[6, 7, 8, 9].forEach(function (r) { street.push({c: 10.5, r: r}); });
+var routes = CONFIG.routes;                              // key slots, in order
+var slotOf = {}; routes.forEach(function (r, n) { slotOf[r.id] = n; });
+function keyPos(n) { return {x: 1.2 + 5.5 * (n % 4), y: 21.47 + 0.9 * Math.floor(n / 4)}; }
+var CY = 24.45;
+
+// ---- the same logic as firmware/src/core/core.h ----
+var A = [[601.5772301207958, -130.05856085499516, 50412.71398664176], [-120.13102108621885, -815.8229725579321, 23552.228805287905]];
+function washingtonRow(c) {
+  var k = [[-0.7,-0.13],[3,-0.24],[9.9,0.86],[13.1,0.78]];
+  if (c <= k[0][0]) return k[0][1];
+  for (var i = 1; i < 4; i++) if (c <= k[i][0]) return k[i-1][1] + (k[i][1] - k[i-1][1]) * (c - k[i-1][0]) / (k[i][0] - k[i-1][0]);
+  return k[3][1];
+}
+function toGrid(lon, lat, route, dir) {
+  var p = {c: lon * A[0][0] + lat * A[0][1] + A[0][2], r: lon * A[1][0] + lat * A[1][1] + A[1][2]};
+  if (p.r < 0.94) { var w = washingtonRow(p.c); p.r = p.r <= w ? p.r - w : (p.r - w) / (0.94 - w); }
+  CONFIG.zones.forEach(function (z) {
+    if (z.route !== route || (z.dir && z.dir !== dir)) return;
+    if (p.c < z.c0 || p.c > z.c1 || p.r < z.r0 || p.r > z.r1) return;
+    if (z.to_col != null) p.c = z.to_col;
+    if (z.to_row != null) p.r = z.to_row;
+  });
+  return p;
+}
+function snap(p) {
+  var c = p.c > 13 && p.c <= 13.75 ? 13 : p.c, best = -1, bd = 0.64;
+  street.forEach(function (l, i) { var d = (c - l.c) * (c - l.c) + (p.r - l.r) * (p.r - l.r); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function lampBehind(lamp, dir) {
+  var p = {c: street[lamp].c, r: street[lamp].r};
+  if (dir === 'N') p.r += 1; else if (dir === 'S') p.r -= 1; else if (dir === 'E') p.c -= 1; else if (dir === 'W') p.c += 1; else return -1;
+  var b = snap(p); return b === lamp ? -1 : b;
+}
+function minutesAlong(leg, lon, lat) {
+  var kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540, best = 200 * 200, minutes = -1, pts = leg.pts;
+  for (var i = 0; i + 1 < pts.length; i++) {
+    var vx = (pts[i+1][0] - pts[i][0]) * kx, vy = (pts[i+1][1] - pts[i][1]) * ky;
+    var px = (lon - pts[i][0]) * kx, py = (lat - pts[i][1]) * ky, len2 = vx * vx + vy * vy;
+    var raw = len2 > 0 ? (px * vx + py * vy) / len2 : 0, t = Math.max(0, Math.min(1, raw));
+    var dx = px - t * vx, dy = py - t * vy, d2 = dx * dx + dy * dy;
+    if (d2 >= best) continue;
+    best = d2;
+    var past = i + 2 === pts.length && (raw - 1) * Math.sqrt(len2) > 40;
+    minutes = past ? -1 : pts[i][2] + t * (pts[i+1][2] - pts[i][2]);
+  }
+  return minutes;
+}
+function countdownStep(m) {
+  if (m < 0) return -1;
+  var limit = [20, 15, 10, 6, 4, 2, 1], step = 0;
+  for (var i = 0; i < 7; i++) if (m <= limit[i]) step = i + 1;
+  return step;
+}
+function onBoard(text) {
+  var NS = ['BROAD','13TH','12TH','11TH','10TH','9TH','8TH','7TH','6TH','5TH','4TH','3RD','2ND','FRONT','MOYAMENSING','WATER'];
+  var EW = ['WASHINGTON','ELLSWORTH','FEDERAL','WHARTON','REED','DICKINSON','TASKER','MORRIS','MOORE','MIFFLIN','MCKEAN','SNYDER'];
+  var toks = String(text || '').toUpperCase().split(/[^A-Z0-9]+/);
+  if (toks.indexOf('LANE') >= 0 || toks.indexOf('LN') >= 0) return false;
+  var ns = toks.some(function (t) { return NS.indexOf(t) >= 0; }), ew = toks.some(function (t) { return EW.indexOf(t) >= 0; });
+  return (ns && ew) || (toks.indexOf('PASSYUNK') >= 0 && (ns || ew));
+}
+function isStopNotice(msg) { var m = String(msg || '').toLowerCase(); return m.indexOf('discontinu') >= 0 && m.indexOf(' via ') < 0; }
+function dirLetter(s) { var ch = String(s || '').charAt(0).toUpperCase(); return 'NSEW'.indexOf(ch) >= 0 && ch ? ch : ''; }
+
+// ---- state ----
+var seen = {};                 // bus id -> {slot, dir, lon, lat, lamp, tail}
+var detour = routes.map(function () { return false; });
+var lastOk = 0, mode = 'loading', snapshotAt = 0;
+
+function takeBuses(route, list) {
+  var slot = slotOf[route], now = {};
+  list.forEach(function (b) {
+    var id = route + ':' + b.id, dir = dirLetter(b.dir), lamp = snap(toGrid(b.lon, b.lat, route, dir)), s = seen[id];
+    if (!s) s = seen[id] = {lamp: -2, tail: -1};
+    if (s.lamp !== lamp) {
+      var near = s.lamp >= 0 && lamp >= 0 && Math.pow(street[s.lamp].c - street[lamp].c, 2) + Math.pow(street[s.lamp].r - street[lamp].r, 2) <= 2.56;
+      s.tail = near ? s.lamp : (lamp >= 0 ? lampBehind(lamp, dir) : -1);
+      s.lamp = lamp;
+    }
+    s.slot = slot; s.dir = dir; s.lon = b.lon; s.lat = b.lat; now[id] = 1;
+  });
+  Object.keys(seen).forEach(function (id) { if (id.indexOf(route + ':') === 0 && !now[id]) delete seen[id]; });
+}
+function takeDetours(route, notices) {
+  detour[slotOf[route]] = notices.some(function (d) { return !isStopNotice(d[2]) && (onBoard(d[0]) || onBoard(d[1])); });
+}
+
+// ---- drawing ----
+var NS_ = 'http://www.w3.org/2000/svg', svg = document.getElementById('board');
+function el(name, attrs, text) {
+  var e = document.createElementNS(NS_, name);
+  Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+  if (text != null) e.textContent = text;
+  svg.appendChild(e); return e;
+}
+function label(x, y, s, size, anchor, fill, weight) {
+  return el('text', {x: x, y: y, 'font-size': size, 'text-anchor': anchor || 'start', fill: fill || '#eadfc2', 'font-weight': weight || 600,
+                     'font-family': "'Barlow Condensed','Arial Narrow',sans-serif", 'letter-spacing': 0.02}, s);
+}
+function lamp(x, y) {            // socket plus a glow and core that render() colours
+  el('circle', {cx: x, cy: y, r: 0.31, fill: 'none', stroke: '#eadfc2', 'stroke-opacity': 0.4, 'stroke-width': 0.012});
+  el('circle', {cx: x, cy: y, r: 0.236, fill: '#0b1815'});
+  var glow = el('circle', {cx: x, cy: y, r: 0.44, fill: 'none', opacity: 0.35});
+  var core = el('circle', {cx: x, cy: y, r: 0.2, fill: 'none'});
+  return function (color, level) {
+    if (!color) { glow.setAttribute('fill', 'none'); core.setAttribute('fill', 'none'); return; }
+    glow.setAttribute('fill', level < 1 ? 'none' : color);
+    core.setAttribute('fill', color); core.setAttribute('opacity', level);
+  };
+}
+el('rect', {x: 0, y: 0, width: 24, height: 30, fill: '#1d3530'});
+label(1, 1.45, 'SOUTH PHILADELPHIA SURFACE LINES', 0.8, 'start', '#eadfc2', 700).setAttribute('letter-spacing', 0.07);
+el('path', {d: 'M1 1.95H23', stroke: '#c9a24a', 'stroke-width': 0.02});
+COLS.forEach(function (n, i) { label(gx(i), gy(0) - 0.62, n, 0.28, 'middle'); });
+ROWS.forEach(function (n, j) { label(gx(0) - 0.62, gy(j) + 0.095, n, 0.28, 'end'); });
+routes.forEach(function (r) {
+  var t = TAPE[r.id]; if (!t) return;
+  t[1].forEach(function (path) {
+    el('path', {d: path.map(function (p, i) { return (i ? 'L' : 'M') + (gx(p[0]) + t[0]) + ' ' + (gy(p[1]) + t[0]); }).join(''),
+                fill: 'none', stroke: '#' + r.color, 'stroke-width': 0.07, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.55});
+  });
+});
+var setStreet = street.map(function (l) { return lamp(gx(l.c), gy(l.r)); });
+el('circle', {cx: gx(9), cy: gy(7), r: 0.43, fill: 'none', stroke: '#c9a24a', 'stroke-width': 0.05});
+label(gx(9.5), gy(6.5) + 0.06, 'HOME', 0.2, 'middle', '#c9a24a', 700);
+var setKey = [], setDetour = [];
+routes.forEach(function (r, n) {
+  var k = keyPos(n);
+  setKey.push(lamp(k.x + 0.3, k.y));
+  el('rect', {x: k.x + 0.75, y: k.y - 0.27, width: 3, height: 0.54, fill: '#efe5cc', stroke: '#c9a24a', 'stroke-width': 0.03});
+  label(k.x + 2.25, k.y + 0.125, 'ROUTE ' + r.id, 0.35, 'middle', '#2b2a26', 700);
+  setDetour.push(lamp(k.x + 4.2, k.y));
+  label(k.x + 4.2, k.y + 0.52, 'DETOUR', 0.165, 'middle');
+});
+el('path', {d: 'M1 ' + (CY - 0.95) + 'H23', stroke: '#c9a24a', 'stroke-width': 0.02});
+label(9.6, CY - 0.5, 'MINUTES', 0.21, 'end');
+STEPS.forEach(function (s, k) { label(10.6 + 1.6 * k, CY - 0.47, s, 0.42, 'middle', '#eadfc2', 700); });
+var DIRNAME = {N: 'NORTH', S: 'SOUTH', E: 'EAST', W: 'WEST'};
+var rowName = CONFIG.countdown.map(function (row) { return row.route + ' ' + DIRNAME[row.legs[0].dir] + '  ·  ' + row.stop.replace(/ (St|Av)\b/g, '').toUpperCase(); });
+var setCount = CONFIG.countdown.map(function (row, r) {
+  var y = CY + 0.85 * r;
+  el('rect', {x: 1, y: y - 0.27, width: 7.5, height: 0.54, fill: '#efe5cc', stroke: '#c9a24a', 'stroke-width': 0.03});
+  label(1.2, y + 0.1, rowName[r], 0.24, 'start', '#2b2a26', 700);
+  return STEPS.map(function (s, k) { return lamp(10.6 + 1.6 * k, y); });
+});
+
+var AMBER = '#ffb347', readout = document.getElementById('readout'), statusEl = document.getElementById('status');
+function render() {
+  var turn = Math.floor(Date.now() / 1000), here = street.map(function () { return []; }), tails = street.map(function () { return -1; }), onBoardCount = 0;
+  Object.keys(seen).forEach(function (id) {
+    var s = seen[id];
+    if (s.lamp >= 0) { here[s.lamp].push(s.slot); onBoardCount++; }
+    if (s.tail >= 0 && tails[s.tail] < 0) tails[s.tail] = s.slot;
+  });
+  street.forEach(function (l, i) {
+    if (here[i].length) setStreet[i]('#' + routes[here[i][turn % here[i].length]].color, 1);
+    else if (tails[i] >= 0) setStreet[i]('#' + routes[tails[i]].color, 0.28);
+    else setStreet[i](null);
+  });
+  routes.forEach(function (r, n) { setKey[n]('#' + r.color, 0.8); setDetour[n](detour[n] ? AMBER : null, 1); });
+  var rowsHtml = [];
+  CONFIG.countdown.forEach(function (row, r) {
+    var best = -1;
+    Object.keys(seen).forEach(function (id) {
+      var s = seen[id]; if (s.slot !== slotOf[row.route]) return;
+      row.legs.forEach(function (leg) {
+        if (leg.dir !== s.dir) return;
+        var m = minutesAlong(leg, s.lon, s.lat);
+        if (m >= 0 && (best < 0 || m < best)) best = m;
+      });
+    });
+    var step = countdownStep(best);
+    setCount[r].forEach(function (set, k) { set(k === step ? AMBER : null, 1); });
+    rowsHtml.push([rowName[r].replace('  ·  ', ', '), step < 0 ? 'no bus on its way' : (best <= 1 ? 'due' : Math.round(best) + ' min') + ' (lamp ' + STEPS[step] + ')']);
+  });
+  readout.textContent = '';
+  rowsHtml.forEach(function (r) {
+    var tr = document.createElement('tr'), th = document.createElement('th'), td = document.createElement('td');
+    th.textContent = r[0]; td.textContent = r[1]; tr.appendChild(th); tr.appendChild(td); readout.appendChild(tr);
+  });
+  if (mode === 'live') {
+    statusEl.className = '';
+    statusEl.textContent = 'Live from SEPTA · updated ' + Math.round((Date.now() - lastOk) / 1000) + ' s ago · ' + onBoardCount + ' buses on the board';
+  } else if (mode === 'snapshot') {
+    statusEl.className = 'snapshot';
+    statusEl.textContent = 'Snapshot from ' + new Date(snapshotAt).toLocaleString() + ' · ' + onBoardCount + ' buses on the board. This page cannot reach SEPTA from inside Claude; open the downloaded file in a browser for live data.';
+  }
+}
+
+// ---- data: live through SEPTA's script-callback interface, else the snapshot built into the page ----
+var cbCount = 0;
+function jsonp(url) {
+  return new Promise(function (resolve, reject) {
+    var name = '__septa' + (cbCount++), s = document.createElement('script');
+    var timer = setTimeout(function () { done(); reject(new Error('timeout')); }, 12000);
+    function done() { clearTimeout(timer); delete window[name]; s.remove(); }
+    window[name] = function (data) { done(); resolve(data); };
+    s.onerror = function () { done(); reject(new Error('blocked')); };
+    s.src = url + '&callback=' + name;
+    document.head.appendChild(s);
+  });
+}
+function loadSnapshot() {
+  if (!SNAPSHOT) { statusEl.textContent = 'No bus data available.'; return; }
+  mode = 'snapshot'; snapshotAt = SNAPSHOT.at;
+  Object.keys(SNAPSHOT.buses).forEach(function (route) { takeBuses(route, SNAPSHOT.buses[route]); });
+  Object.keys(SNAPSHOT.detours).forEach(function (route) { takeDetours(route, SNAPSHOT.detours[route]); });
+  render();
+}
+var tick = 0;
+function poll() {
+  var route = routes[tick % routes.length].id, first = tick < routes.length;
+  jsonp('https://www3.septa.org/api/TransitView/index.php?route=' + encodeURIComponent(route)).then(function (data) {
+    if (mode !== 'live') { seen = {}; mode = 'live'; }
+    takeBuses(route, (data.bus || []).map(function (b) { return {id: b.VehicleID || b.label, dir: b.Direction, lon: parseFloat(b.lng), lat: parseFloat(b.lat)}; })
+      .filter(function (b) { return b.lon && b.lat; }));
+    lastOk = Date.now(); render();
+    if (first || tick % (routes.length * 25) < routes.length)
+      jsonp('https://www3.septa.org/api/BusDetours/index.php?route=' + encodeURIComponent(route)).then(function (d) {
+        var notices = [];
+        (d || []).forEach(function (e) { (e.route_info || []).forEach(function (i) { notices.push([i.start_location, i.end_location, i.current_message]); }); });
+        takeDetours(route, notices); render();
+      }).catch(function () {});
+    tick++; setTimeout(poll, first ? 300 : 3000);
+  }).catch(function () {
+    if (mode !== 'live') { if (mode === 'loading') loadSnapshot(); return; }   // blocked here: stay on the snapshot
+    tick++; setTimeout(poll, 3000);
+  });
+}
+render();
+poll();
+setInterval(render, 1000);
+})();
+</script>
