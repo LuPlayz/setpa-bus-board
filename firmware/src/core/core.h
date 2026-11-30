@@ -2,7 +2,8 @@
 //
 //   bus position (lon/lat)  ->  street grid position  ->  nearest lamp
 //   tracker: which lamp each bus is at, and the dim "tail" lamp it just left
-//   countdown: minutes until the next bus reaches a home stop
+//   countdown: minutes until the next bus reaches a home stop, from SEPTA's scheduled running times
+//   detours: whether a SEPTA detour notice is about streets on the board
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -89,6 +90,7 @@ struct Vehicle {
   uint8_t slot;                  // route's key slot (index into the colour table)
   char dir;                      // 'N','S','E','W' or 0
   Pt pos;                        // grid position, after rectify and zones
+  double lon = 0, lat = 0;       // reported position, used by the countdown
 };
 
 class Tracker {
@@ -164,50 +166,95 @@ class Tracker {
 
 // ---------- countdown ----------
 
+// A stop a bus passes on its way to the home stop, and SEPTA's scheduled minutes from there to the home stop.
+struct TimedPt { double lon, lat; float minutes; };
+
+// One stretch of the approach. The first leg is the route in the direction that serves the stop. A second
+// leg, where there is one, is the opposite direction running to the terminus where the bus turns round; its
+// minutes are a minimum, since the wait at the terminus is not known.
+struct Leg { char dir; std::vector<TimedPt> pts; };   // pts ordered far to near
+
 struct CountRow {
   std::string route;
-  char dir;
-  std::vector<Pt> path;          // the route's path across the board, in direction of travel
-  Pt stop;                       // the home stop, on that path
+  std::vector<Leg> legs;
 };
 
-// Distance along the path to the point nearest p (in blocks), and how far off the path p is.
-inline void projectOnPath(const std::vector<Pt>& path, Pt p, float& along, float& off) {
-  along = 0; off = 1e9f; float base = 0;
-  for (size_t i = 0; i + 1 < path.size(); i++) {
-    float vc = path[i + 1].c - path[i].c, vr = path[i + 1].r - path[i].r;
-    float len = std::sqrt(vc * vc + vr * vr);
-    if (len <= 0) continue;
-    float t = ((p.c - path[i].c) * vc + (p.r - path[i].r) * vr) / (len * len);
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    float dc = p.c - (path[i].c + t * vc), dr = p.r - (path[i].r + t * vr);
-    float d = std::sqrt(dc * dc + dr * dr);
-    if (d < off) { off = d; along = base + t * len; }
-    base += len;
+// Minutes from a position to the home stop along one leg, or -1 if the position is not on it (within 200 m).
+inline float minutesAlong(const Leg& leg, double lon, double lat) {
+  if (leg.pts.size() < 2) return -1;
+  const double kx = 111320.0 * std::cos(lat * 0.017453292519943295), ky = 110540.0;
+  double best = 200.0 * 200.0; float minutes = -1;
+  for (size_t i = 0; i + 1 < leg.pts.size(); i++) {
+    const TimedPt& a = leg.pts[i]; const TimedPt& b = leg.pts[i + 1];
+    double vx = (b.lon - a.lon) * kx, vy = (b.lat - a.lat) * ky;
+    double px = (lon - a.lon) * kx, py = (lat - a.lat) * ky;
+    double len2 = vx * vx + vy * vy;
+    double raw = len2 > 0 ? (px * vx + py * vy) / len2 : 0;
+    double t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
+    double dx = px - t * vx, dy = py - t * vy, d2 = dx * dx + dy * dy;
+    if (d2 >= best) continue;
+    best = d2;
+    bool pastEnd = i + 2 == leg.pts.size() && (raw - 1) * std::sqrt(len2) > 40.0;   // more than 40 m beyond the last stop
+    minutes = pastEnd ? -1 : a.minutes + float(t) * (b.minutes - a.minutes);
   }
+  return minutes;
 }
 
-// Blocks between the nearest approaching bus and the stop, or -1 if none is on the board.
-inline float blocksToStop(const CountRow& row, const std::vector<Vehicle>& buses) {
-  float stopAlong, stopOff; projectOnPath(row.path, row.stop, stopAlong, stopOff);
+// Minutes until the next bus reaches the home stop, or -1 if no bus is on its way.
+inline float minutesToStop(const CountRow& row, const std::vector<Vehicle>& buses) {
   float best = -1;
-  for (const Vehicle& v : buses) {
-    if (v.dir != row.dir) continue;
-    float a, off; projectOnPath(row.path, v.pos, a, off);
-    if (off > 0.7f || a > stopAlong + 0.15f) continue;   // not on this path, or already past the stop
-    float b = stopAlong - a; if (b < 0) b = 0;
-    if (best < 0 || b < best) best = b;
-  }
+  for (const Vehicle& v : buses)
+    for (const Leg& leg : row.legs) {
+      if (leg.dir != v.dir) continue;
+      float m = minutesAlong(leg, v.lon, v.lat);
+      if (m >= 0 && (best < 0 || m < best)) best = m;
+    }
   return best;
 }
 
-// Which countdown lamp to light: 0..7 for 15, 12, 10, 8, 6, 4, 2, DUE; -1 for none.
+// Which countdown lamp to light: 0..7 for 20+, 20, 15, 10, 6, 4, 2, DUE; -1 for none.
 inline int countdownStep(float minutes) {
-  static const float limit[] = {15, 12, 10, 8, 6, 4, 2, 1};
-  if (minutes < 0 || minutes > limit[0]) return -1;
+  static const float limit[] = {20, 15, 10, 6, 4, 2, 1};   // lamp 1 means "20 or less", lamp 7 "1 or less"
+  if (minutes < 0) return -1;
   int step = 0;
-  for (int i = 1; i < 8; i++) if (minutes <= limit[i]) step = i;
+  for (int i = 0; i < 7; i++) if (minutes <= limit[i]) step = i + 1;
   return step;
+}
+
+// ---------- detours ----------
+
+// True if a detour's location text names a corner on the board, e.g. "7th & Washington Ave".
+inline bool locationOnBoard(const char* text) {
+  static const char* NS[] = {"BROAD", "13TH", "12TH", "11TH", "10TH", "9TH", "8TH", "7TH", "6TH", "5TH", "4TH", "3RD", "2ND", "FRONT", "MOYAMENSING", "WATER"};
+  static const char* EW[] = {"WASHINGTON", "ELLSWORTH", "FEDERAL", "WHARTON", "REED", "DICKINSON", "TASKER", "MORRIS", "MOORE", "MIFFLIN", "MCKEAN", "SNYDER"};
+  if (!text) return false;
+  bool ns = false, ew = false, any = false; std::string tok;
+  auto flush = [&]() {
+    if (tok.empty()) return;
+    for (const char* n : NS) if (tok == n) ns = true;
+    for (const char* n : EW) if (tok == n) ew = true;
+    if (tok == "PASSYUNK") any = true;
+    tok.clear();
+  };
+  for (const char* p = text; ; p++) {
+    char ch = *p;
+    if (ch >= 'a' && ch <= 'z') ch -= 32;
+    if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) tok += ch;
+    else {
+      if (tok == "LANE" || tok == "LN") return false;   // Washington Lane is a different street
+      flush();
+      if (!*p) break;
+    }
+  }
+  return (ns && ew) || (any && (ns || ew));
+}
+
+// True if the notice is only about a closed stop, not a change of streets.
+inline bool isStopNotice(const char* message) {
+  if (!message) return false;
+  std::string m;
+  for (const char* p = message; *p; p++) m += (*p >= 'A' && *p <= 'Z') ? char(*p + 32) : *p;
+  return m.find("discontinu") != std::string::npos && m.find(" via ") == std::string::npos;
 }
 
 inline char dirLetter(const char* s) {     // "NorthBound" -> 'N'

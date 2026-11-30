@@ -88,7 +88,7 @@ MOYAMENSING = [(11.5, 0), (11, 3), (11, 5), (10.5, 6), (10.5, 9), (10, 10), (10,
 PASSYUNK = [(6.5, 0), (0, 11)]
 COUNT_ROWS = ["29 EAST  ·  MORRIS & 5TH", "29 WEST  ·  TASKER & 5TH", "57 NORTH  ·  MOYAMENSING & MORRIS",
               "57 SOUTH  ·  MOYAMENSING & MORRIS", "47 NORTH  ·  7TH & MORRIS", "47 SOUTH  ·  8TH & MORRIS"]
-COUNT_STEPS = ["15", "12", "10", "8", "6", "4", "2", "DUE"]
+COUNT_STEPS = ["20+", "20", "15", "10", "6", "4", "2", "DUE"]
 
 def gx(col): return X0 + PITCH * col
 def gy(row): return Y0 + PITCH * row

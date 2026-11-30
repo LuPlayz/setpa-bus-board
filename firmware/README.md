@@ -9,10 +9,13 @@ asks SEPTA where the buses are about every 24 seconds, and lights the lamps.
   colour, with a dim "tail" lamp on the corner it just left. Two buses on one
   corner take turns.
 - **Route key:** one lamp per route, always on in that route's colour.
-- **Detour lamps:** amber when SEPTA reports a detour on that route.
-- **Countdown rows:** one amber lamp per home stop, stepping 15, 12, 10, 8, 6,
-  4, 2, DUE. This is an estimate from how many blocks away the nearest bus is
-  (`min_per_block`), not SEPTA's own prediction.
+- **Detour lamps:** amber when SEPTA reports a reroute that names a corner on
+  the board. Closed-stop notices and detours elsewhere on the route are ignored.
+- **Countdown rows:** one amber lamp per home stop, stepping 20+, 20, 15, 10,
+  6, 4, 2, DUE. The time is SEPTA's scheduled running time from wherever the
+  nearest approaching bus is now, including buses far outside the map. A bus
+  that still has to reach its terminus and turn round is shown with a minimum
+  time. No lamp means no bus is on its way.
 - **No data:** if nothing has arrived for two minutes, the bus lamps go dark
   and the home lamp pulses amber.
 
@@ -58,12 +61,13 @@ unused pixel tucked behind the panel and list the lamp that follows it under
 Everything is on the settings page as one block of settings:
 
 - `routes`: the eight key slots, in order, each with a route number and colour.
-- `countdown`: the six rows, each with a route, direction (N, S, E, W), the
-  home stop and the route's path across the board, in street-grid positions
-  (column 0 = Broad ... 13 = Front; row 0 = Washington ... 11 = Snyder).
+- `countdown`: the six rows. Each has a route and one or two `legs`: lists of
+  stops on the way to the home stop as longitude, latitude and scheduled
+  minutes away. Do not write these by hand; `tools/gen_config.py` builds them
+  from SEPTA's schedule data and prints a block to paste in.
 - `zones`: corrections for streets that position alone cannot tell apart
   (Washington vs Ellsworth, Moyamensing vs 3rd and 4th).
-- `brightness`, `tail_level`, `min_per_block`, `fetch_seconds`.
+- `brightness`, `tail_level`, `fetch_seconds`.
 
 ## Tests
 

@@ -86,22 +86,48 @@ int main() {
     CHECK(t.count() == 1, "bus2 still tracked");
   }
 
-  // Countdown.
+  // Countdown: minutes come from scheduled times at the stops along the approach.
   {
-    CountRow east29 = {"29", 'E', {{-0.3f, 7}, {13, 7}}, {9, 7}};
-    std::vector<Vehicle> buses = {{"a", 2, 'E', {5, 7}}, {"b", 2, 'E', {10, 7}}, {"c", 2, 'W', {8, 6}}, {"d", 2, 'E', {7.5f, 7}}};
-    float b = blocksToStop(east29, buses);
-    CHECK(std::fabs(b - 1.5f) < 0.01f, "nearest approaching bus is 1.5 blocks away, got %.2f", b);
-    CHECK(blocksToStop(east29, {{"b", 2, 'E', {10, 7}}}) < 0, "a bus past the stop does not count");
+    // Morris St eastbound, three real stops: 7th, 6th, 5th (home).
+    Leg east = {'E', {{-75.15722, 39.92771, 0.8f}, {-75.15566, 39.92751, 0.4f}, {-75.15409, 39.92730, 0.0f}}};
+    // A made-up outbound leg on Tasker heading west, worth at least 4 more minutes.
+    Leg west = {'W', {{-75.15358, 39.92860, 4.0f}, {-75.15202, 39.92841, 4.5f}, {-75.15057, 39.92821, 5.0f}}};
+    CountRow row = {"29", {east, west}};
+    auto bus = [](const char* id, char dir, double lon, double lat) { Vehicle v; v.id = id; v.slot = 2; v.dir = dir; v.pos = {0, 0}; v.lon = lon; v.lat = lat; return v; };
 
-    CountRow north57 = {"57", 'N', {{12, 11.5f}, {12, 11}, {10, 11}, {10, 10}, {10.5f, 9}, {10.5f, 6}, {11, 5}, {11, -0.3f}}, {10.5f, 7}};
-    float n = blocksToStop(north57, {{"x", 5, 'N', {10, 11}}});
-    CHECK(std::fabs(n - (1 + std::sqrt(1.25f) + 2)) < 0.01f, "57 north path length from 4th & Snyder, got %.2f", n);
+    float m = minutesToStop(row, {bus("a", 'E', -75.15644, 39.92761)});
+    CHECK(std::fabs(m - 0.6f) < 0.05f, "halfway between 7th and 6th is about 0.6 min, got %.2f", m);
+    CHECK(minutesToStop(row, {bus("b", 'E', -75.1700, 39.9500)}) < 0, "a bus nowhere near the approach does not count");
+    CHECK(minutesToStop(row, {bus("c", 'W', -75.15644, 39.92761)}) < 0, "a westbound bus on Morris is not on the eastbound leg");
+    m = minutesToStop(row, {bus("d", 'W', -75.15202, 39.92841)});
+    CHECK(std::fabs(m - 4.5f) < 0.05f, "outbound bus counts with its minimum time, got %.2f", m);
+    m = minutesToStop(row, {bus("d", 'W', -75.15202, 39.92841), bus("a", 'E', -75.15566, 39.92751)});
+    CHECK(std::fabs(m - 0.4f) < 0.05f, "nearest bus wins, got %.2f", m);
 
-    CHECK(countdownStep(-1) == -1 && countdownStep(20) == -1, "no bus or too far: no lamp");
-    CHECK(countdownStep(15) == 0 && countdownStep(12.5f) == 0 && countdownStep(12) == 1, "15 / 12");
-    CHECK(countdownStep(5) == 4 && countdownStep(4) == 5 && countdownStep(2) == 6, "6 / 4 / 2");
-    CHECK(countdownStep(1) == 7 && countdownStep(0) == 7, "DUE");
+    CHECK(minutesToStop(row, {bus("e", 'E', -75.15250, 39.92710)}) < 0, "a bus a block past the stop does not count");
+    m = minutesToStop(row, {bus("f", 'E', -75.15395, 39.92728)});
+    CHECK(m >= 0 && m < 0.1f, "a bus pulling away from the stop is still DUE, got %.2f", m);
+
+    CHECK(countdownStep(-1) == -1, "no bus on its way: no lamp");
+    CHECK(countdownStep(44) == 0 && countdownStep(20.5f) == 0, "more than 20: the 20+ lamp");
+    CHECK(countdownStep(20) == 1 && countdownStep(16) == 1 && countdownStep(15) == 2, "20 / 15");
+    CHECK(countdownStep(10) == 3 && countdownStep(7) == 3 && countdownStep(6) == 4, "10 / 6");
+    CHECK(countdownStep(4) == 5 && countdownStep(2) == 6 && countdownStep(1) == 7 && countdownStep(0) == 7, "4 / 2 / DUE");
+  }
+
+  // Detours: only ones that name a corner on the board, and not plain stop closures.
+  {
+    CHECK(locationOnBoard("7th & Washington Ave"), "7th & Washington is on the board");
+    CHECK(locationOnBoard("8th & Dickinson "), "8th & Dickinson is on the board");
+    CHECK(locationOnBoard("Moyamensing Av & Morris St"), "Moyamensing & Morris is on the board");
+    CHECK(locationOnBoard("FRONT ST & SNYDER AV"), "capitals are fine");
+    CHECK(!locationOnBoard("10th St & Duncannon Ave"), "one board street is not enough");
+    CHECK(!locationOnBoard("29th & Reed"), "29th is not 9th");
+    CHECK(!locationOnBoard("Graysferry &  Washington"), "Grays Ferry & Washington is west of the board");
+    CHECK(!locationOnBoard("Broad St & Washington Ln"), "Washington Lane is a different street");
+    CHECK(!locationOnBoard("") && !locationOnBoard(nullptr), "empty text");
+    CHECK(isStopNotice("Discontinued Transit Stop  EB at 2nd & Washington   until 12-31-2026"), "a closed stop is not a detour");
+    CHECK(!isStopNotice("24/7 until 12-03-2026 NB via 7th Street R - Washington L  - 3rd L  - Lombard R - 7th"), "a reroute is a detour");
   }
 
   CHECK(dirLetter("NorthBound") == 'N' && dirLetter("westbound") == 'W' && dirLetter("") == 0 && dirLetter(nullptr) == 0, "direction letters");

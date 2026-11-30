@@ -30,7 +30,6 @@ static const board::Color AMBER = {255, 150, 30};
 
 struct Config {
   uint8_t brightness = 140, tailLevel = 28;
-  float minPerBlock = 0.75f;
   uint16_t fetchSeconds = 24;
   String routeId[NUM_SLOTS];
   board::Color color[NUM_SLOTS] = {};
@@ -65,7 +64,6 @@ static bool applyConfig(const String& json, String& error) {
   Config c;
   c.brightness = doc["brightness"] | 140;
   c.tailLevel = doc["tail_level"] | 28;
-  c.minPerBlock = doc["min_per_block"] | 0.75f;
   c.fetchSeconds = max(16, int(doc["fetch_seconds"] | 24));
   int n = 0;
   for (JsonObject r : doc["routes"].as<JsonArray>()) {
@@ -88,10 +86,13 @@ static bool applyConfig(const String& json, String& error) {
     if ((int)c.rows.size() >= NUM_COUNT_ROWS) break;
     board::CountRow row;
     row.route = (const char*)(r["route"] | "");
-    row.dir = board::dirLetter(r["dir"] | "");
-    row.stop = {r["stop"][0] | 0.0f, r["stop"][1] | 0.0f};
-    for (JsonArray p : r["path"].as<JsonArray>()) row.path.push_back({p[0] | 0.0f, p[1] | 0.0f});
-    if (row.path.size() < 2) { error = "Each countdown row needs a path of at least two points."; return false; }
+    for (JsonObject l : r["legs"].as<JsonArray>()) {
+      board::Leg leg;
+      leg.dir = board::dirLetter(l["dir"] | "");
+      for (JsonArray p : l["pts"].as<JsonArray>()) leg.pts.push_back({p[0] | 0.0, p[1] | 0.0, p[2] | 0.0f});
+      if (leg.pts.size() >= 2) row.legs.push_back(leg);
+    }
+    if (row.legs.empty()) { error = "Each countdown row needs at least one leg with two or more points."; return false; }
     c.rows.push_back(row);
   }
   for (JsonVariant h : doc["hidden_before"].as<JsonArray>()) c.hiddenBefore.push_back(h.as<uint16_t>());
@@ -159,6 +160,7 @@ static bool fetchBuses(int slot) {
     v.slot = slot;
     v.dir = board::dirLetter(b["Direction"] | "");
     v.pos = board::busToGrid(lon, lat, route, v.dir, cfg.zones);
+    v.lon = lon; v.lat = lat;
     list.push_back(v);
   }
   buses[slot] = list;
@@ -172,7 +174,11 @@ static void fetchDetour(int slot) {
   JsonDocument doc;
   if (deserializeJson(doc, body)) return;
   bool any = false;
-  for (JsonObject r : doc.as<JsonArray>()) if (r["route_info"].as<JsonArray>().size() > 0) any = true;
+  for (JsonObject r : doc.as<JsonArray>())
+    for (JsonObject d : r["route_info"].as<JsonArray>()) {      // count only reroutes that touch streets on the board
+      if (board::isStopNotice(d["current_message"] | "")) continue;
+      if (board::locationOnBoard(d["start_location"] | "") || board::locationOnBoard(d["end_location"] | "")) any = true;
+    }
   detour[slot] = any;
 }
 
@@ -203,8 +209,7 @@ static void render() {
     for (size_t r = 0; r < cfg.rows.size(); r++) {
       int slot = slotOf(cfg.rows[r].route);
       if (slot < 0) continue;
-      float blocks = board::blocksToStop(cfg.rows[r], buses[slot]);
-      int step = board::countdownStep(blocks < 0 ? -1 : blocks * cfg.minPerBlock);
+      int step = board::countdownStep(board::minutesToStop(cfg.rows[r], buses[slot]));
       if (step >= 0) setLamp(board::COUNT_LED[r][step], AMBER);
     }
   }

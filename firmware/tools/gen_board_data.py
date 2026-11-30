@@ -19,7 +19,7 @@ FIT = [[601.5772301207958, -120.13102108621885],
 street = [l for l in lamps if l["role"] == "street"]
 keys = sorted((l for l in lamps if l["role"] == "route_key"), key=lambda l: l["slot"])
 dets = sorted((l for l in lamps if l["role"] == "detour"), key=lambda l: l["slot"])
-steps = ["15", "12", "10", "8", "6", "4", "2", "DUE"]
+steps = ["20+", "20", "15", "10", "6", "4", "2", "DUE"]
 rows = sorted({l["row"] for l in lamps if l["role"] == "countdown"})
 count = [[next(l["led"] for l in lamps if l["role"] == "countdown" and l["row"] == r and l["step"] == s) for s in steps] for r in rows]
 home = next(i for i, l in enumerate(street) if l["col"] == 9 and l["row"] == 7)
@@ -42,7 +42,7 @@ out += ["  " + " ".join(f"{{{float(l['col'])}f, {float(l['row'])}f, {l['led']}}}
 out += ["};",
         "constexpr uint16_t KEY_LED[NUM_SLOTS] = {" + ", ".join(str(l["led"]) for l in keys) + "};",
         "constexpr uint16_t DETOUR_LED[NUM_SLOTS] = {" + ", ".join(str(l["led"]) for l in dets) + "};",
-        "// Countdown lamps: [row][step], steps are 15, 12, 10, 8, 6, 4, 2, DUE",
+        "// Countdown lamps: [row][step], steps are 20+, 20, 15, 10, 6, 4, 2, DUE",
         "constexpr uint16_t COUNT_LED[NUM_COUNT_ROWS][NUM_COUNT_STEPS] = {"]
 out += ["  {" + ", ".join(map(str, r)) + "}," for r in count]
 out += ["};", "}  // namespace board", ""]

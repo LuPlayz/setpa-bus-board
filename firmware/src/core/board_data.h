@@ -46,7 +46,7 @@ constexpr StreetLamp STREET_LAMPS[NUM_STREET] = {
 };
 constexpr uint16_t KEY_LED[NUM_SLOTS] = {179, 177, 175, 173, 180, 182, 184, 186};
 constexpr uint16_t DETOUR_LED[NUM_SLOTS] = {178, 176, 174, 172, 181, 183, 185, 187};
-// Countdown lamps: [row][step], steps are 15, 12, 10, 8, 6, 4, 2, DUE
+// Countdown lamps: [row][step], steps are 20+, 20, 15, 10, 6, 4, 2, DUE
 constexpr uint16_t COUNT_LED[NUM_COUNT_ROWS][NUM_COUNT_STEPS] = {
   {195, 194, 193, 192, 191, 190, 189, 188},
   {196, 197, 198, 199, 200, 201, 202, 203},
