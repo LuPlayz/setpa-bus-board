@@ -1,19 +1,26 @@
 """Generate the print files for the South Philadelphia bus lamp board.
 
-Outputs (all in this folder):
+Three looks share one set of lamp positions, so the drilling is the same
+whichever is printed:
+  classic     dark green panel, brass trim, title banner   (files in this folder)
+  modelboard  matte black signal-tower board, engraved lettering, white plates
+  enamel      grey-green enamel control panel, black lettering, black plates
+The two plainer looks are written to variants/<name>/.
+
+For each look:
   bus-board-base-24x30.pdf   The sheet to print: streets, street names, lamp
                              holes and empty label slots. No routes, so it
                              never needs reprinting when SEPTA changes them.
   magnet-labels-letter.pdf   Route labels, stop labels, route-number discs and
                              arrows to print on magnetic sheet and cut out.
   bus-board-24x30.pdf        Placement guide: the base with every route line
-                             and label drawn where the magnets go.
-  lamps.json                 Hole positions (inches from the sheet's top-left
-                             corner) and each lamp's role, for the firmware.
+                             and label drawn where the tape and magnets go.
+lamps.json holds the hole positions (inches from the sheet's top-left corner)
+and each lamp's role, for the firmware.
 
 To change a route, edit ROUTES / BULLETS / ARROWS / COUNT_ROWS below and run
     python3 make_board.py
-Only the guide and the magnet sheet change; the base sheet stays the same.
+Only the guides and the magnet sheets change; the base sheets stay the same.
 
 The map is schematic: streets sit on an even 1.5 in grid. Route paths were
 traced from SEPTA's published GTFS schedule data (feed v202611220, Nov 2026).
@@ -27,6 +34,7 @@ from reportlab.lib.colors import HexColor
 HERE = os.path.dirname(os.path.abspath(__file__))
 for w in ("Medium", "SemiBold", "Bold"):
     pdfmetrics.registerFont(TTFont("BC-" + w, os.path.join(HERE, "fonts", f"BarlowCondensed-{w}.ttf")))
+pdfmetrics.registerFont(TTFont("RG", os.path.join(HERE, "fonts", "routed-gothic.ttf")))
 
 W_IN, H_IN = 24.0, 30.0
 PITCH = 1.5                      # inches between street lamps
@@ -37,7 +45,21 @@ ROWS = ["WASHINGTON", "ELLSWORTH", "FEDERAL", "WHARTON", "REED", "DICKINSON", "T
 HOME = (9, 7)                    # 5th & Morris
 KEY_W, COUNT_W, LABEL_H = 3.0, 7.5, 0.54   # label slot sizes, inches
 
-BG, CREAM, BRASS, DARK, PAPER, INK, SLOT = "#1d3530", "#eadfc2", "#c9a24a", "#0b1815", "#efe5cc", "#2b2a26", "#162a26"
+THEMES = {
+    "classic": dict(dir="", bg="#1d3530", line="#eadfc2", line_a=0.5, text="#eadfc2", accent="#c9a24a", hole="#0b1815",
+                    ring="#eadfc2", ring_w=0.012, ring_a=0.55, plate="#efe5cc", plate_text="#2b2a26", plate_edge="#c9a24a",
+                    slot="#162a26", slot_edge="#c9a24a", home="#c9a24a", casing=None, plain=False,
+                    f_bold="BC-Bold", f_semi="BC-SemiBold", f_med="BC-Medium", fscale=1.0),
+    "modelboard": dict(dir="variants/modelboard", bg="#121413", line="#e9e7df", line_a=0.6, text="#e9e7df", accent="#e9e7df", hole="#000000",
+                    ring="#8d8d88", ring_w=0.03, ring_a=1.0, plate="#e9e7df", plate_text="#121413", plate_edge=None,
+                    slot="#090a09", slot_edge="#5c5c58", home="#e9e7df", casing=None, plain=True,
+                    f_bold="RG", f_semi="RG", f_med="RG", fscale=0.86),
+    "enamel": dict(dir="variants/enamel", bg="#a9b1a2", line="#1d1f1c", line_a=0.85, text="#1d1f1c", accent="#1d1f1c", hole="#0c0d0c",
+                    ring="#3a3d38", ring_w=0.03, ring_a=1.0, plate="#1b1c1a", plate_text="#f1efe8", plate_edge=None,
+                    slot="#98a091", slot_edge="#1d1f1c", home="#9c231c", casing="#1d1f1c", plain=True,
+                    f_bold="RG", f_semi="RG", f_med="RG", fscale=0.86),
+}
+T = THEMES["classic"]
 
 # colour, sideways offset (in) so shared streets show both lines, name, paths in (col,row)
 ROUTES = {
@@ -87,10 +109,11 @@ def circle(x, y, d, fill=None, stroke=None, width=0.0, alpha=1.0):
     c.setFillAlpha(alpha); c.setStrokeAlpha(alpha)
     c.circle(px, py, d * 36, stroke=1 if stroke else 0, fill=1 if fill else 0)
     c.setFillAlpha(1); c.setStrokeAlpha(1)
-def text(x, y, s, size, font="BC-SemiBold", color=CREAM, align="l", space=0.0, rot=0.0, alpha=1.0):
+def text(x, y, s, size, weight="semi", color=None, align="l", space=0.0, rot=0.0, alpha=1.0):
+    font = T["f_" + weight]; size = size * T["fscale"]
     px, py = P(x, y)
     c.saveState(); c.translate(px, py); c.rotate(rot)
-    c.setFillColor(HexColor(color)); c.setFillAlpha(alpha)
+    c.setFillColor(HexColor(color or T["text"])); c.setFillAlpha(alpha)
     w = pdfmetrics.stringWidth(s, font, size) + space * max(len(s) - 1, 0)
     t = c.beginText(); t.setFont(font, size); t.setCharSpace(space)
     t.setTextOrigin({"l": 0, "c": -w / 2, "r": -w}[align], 0); t.textOut(s); c.drawText(t)
@@ -103,56 +126,78 @@ def box(x, y, w, h, fill, stroke=None, width=0.0):
 def arrow(x, y, deg, color, size=1.0):
     px, py = P(x, y)
     c.saveState(); c.translate(px, py); c.rotate(-deg); c.setFillColor(HexColor(color))
+    if T["casing"]: c.setStrokeColor(HexColor(T["casing"])); c.setLineWidth(1.2)
     p = c.beginPath(); p.moveTo(13 * size, 0); p.lineTo(-7 * size, 9 * size); p.lineTo(-7 * size, -9 * size); p.close()
-    c.drawPath(p, stroke=0, fill=1); c.restoreState()
+    c.drawPath(p, stroke=1 if T["casing"] else 0, fill=1); c.restoreState()
 def bullet(x, y, rid, color):
-    circle(x, y, 0.44, fill=color, stroke=DARK, width=0.015)
-    text(x, y + 0.075, rid, 15, "BC-Bold", DARK, "c")
+    circle(x, y, 0.44, fill=color, stroke="#0b1815", width=0.015)
+    text(x, y + 0.075, rid, 15, "bold", "#0b1815", "c")
+def plate(x, y, w):
+    """A label plate: brass-edged card in the classic look, engraved plate with two screws otherwise."""
+    box(x, y - LABEL_H / 2, w, LABEL_H, T["plate"], T["plate_edge"], 0.03)
+    if T["plain"]:
+        for sx in (x + 0.14, x + w - 0.14): circle(sx, y, 0.07, fill=T["plate_text"], alpha=0.55)
 def key_label(x, y, rid):
-    box(x, y - LABEL_H / 2, KEY_W, LABEL_H, PAPER, BRASS, 0.03)
-    if rid:
-        text(x + 0.13, y + 0.12, rid, 22, "BC-Bold", INK)
-        text(x + 0.63, y + 0.08, ROUTES[rid][2], 10.5, "BC-SemiBold", INK, space=0.4)
+    plate(x, y, KEY_W)
+    if not rid: return
+    if T["plain"]:
+        text(x + KEY_W / 2, y + 0.11, "ROUTE " + rid, 21, "bold", T["plate_text"], "c", space=2)
+    else:
+        text(x + 0.13, y + 0.12, rid, 22, "bold", T["plate_text"])
+        text(x + 0.63, y + 0.08, ROUTES[rid][2], 10.5, "semi", T["plate_text"], space=0.4)
 def count_label(x, y, label):
-    box(x, y - LABEL_H / 2, COUNT_W, LABEL_H, PAPER, BRASS, 0.03)
-    if label: text(x + 0.2, y + 0.1, label, 17, "BC-Bold", INK, space=1)
+    plate(x, y, COUNT_W)
+    if label:
+        s = label.replace("  ·  ", "     ") if T["plain"] else label
+        text(x + (0.4 if T["plain"] else 0.2), y + 0.1, s, 17, "bold", T["plate_text"], space=1)
 def slot(x, y, w):
-    box(x, y - LABEL_H / 2, w, LABEL_H, SLOT, BRASS, 0.015)
+    box(x, y - LABEL_H / 2, w, LABEL_H, T["slot"], T["slot_edge"], 0.015)
 
 def board(filename, with_routes):
-    """Draw the 24 x 30 sheet. Returns the lamp list."""
+    """Draw the 24 x 30 sheet in the current theme. Returns the lamp list."""
     global c, PAGE_H
     PAGE_H = H_IN
-    c = canvas.Canvas(os.path.join(HERE, filename), pagesize=(W_IN * 72, H_IN * 72))
+    c = canvas.Canvas(filename, pagesize=(W_IN * 72, H_IN * 72))
     c.setTitle("South Philadelphia bus lamp board, 24 x 30 in" + (" (placement guide)" if with_routes else " (base sheet)"))
     lamps = []
-    def hole(x, y, role, ring=CREAM, ring_w=0.012, ring_a=0.55):
-        circle(x, y, 0.62, stroke=ring, width=ring_w, alpha=ring_a)
-        circle(x, y, HOLE, fill=DARK)
-        line([(x - 0.05, y), (x + 0.05, y)], CREAM, 0.006, 0.8); line([(x, y - 0.05), (x, y + 0.05)], CREAM, 0.006, 0.8)
+    plain = T["plain"]
+    def hole(x, y, role, ring=None, ring_w=None, ring_a=None):
+        circle(x, y, 0.62, stroke=ring or T["ring"], width=ring_w or T["ring_w"], alpha=ring_a or T["ring_a"])
+        circle(x, y, HOLE, fill=T["hole"])
+        line([(x - 0.05, y), (x + 0.05, y)], "#eadfc2", 0.006, 0.8); line([(x, y - 0.05), (x, y + 0.05)], "#eadfc2", 0.006, 0.8)
         lamps.append({"x_in": round(x, 4), "y_in": round(y, 4), **role})
 
-    box(0, 0, W_IN, H_IN, BG)
-    text(1.0, 1.45, "SOUTH PHILADELPHIA SURFACE LINES", 58, "BC-Bold", space=5)
-    text(1.0, 2.0, "VEHICLE POSITION BOARD  ·  DISTRICT 5TH & MORRIS", 22, "BC-Medium", BRASS, space=4)
-    line([(1.0, 2.3), (23.0, 2.3)], BRASS, 0.02)
+    box(0, 0, W_IN, H_IN, T["bg"])
+    if plain:
+        # one engraved nameplate, as on a signal-tower board
+        box(1.0, 1.0, 6.6, 0.8, T["plate"])
+        for sx in (1.2, 7.4): circle(sx, 1.4, 0.09, fill=T["plate_text"], alpha=0.55)
+        text(4.3, 1.52, "SOUTH PHILADELPHIA DISTRICT", 21, "bold", T["plate_text"], "c", space=2)
+    else:
+        text(1.0, 1.45, "SOUTH PHILADELPHIA SURFACE LINES", 58, "bold", space=5)
+        text(1.0, 2.0, "VEHICLE POSITION BOARD  ·  DISTRICT 5TH & MORRIS", 22, "med", T["accent"], space=4)
+        line([(1.0, 2.3), (23.0, 2.3)], T["accent"], 0.02)
 
     # streets
-    for i in range(14): line([(gx(i), gy(0)), (gx(i), gy(11))], CREAM, 0.02, 0.5)
-    for j in range(12): line([(gx(0), gy(j)), (gx(13), gy(j))], CREAM, 0.02, 0.5)
-    line([(gx(a), gy(b)) for a, b in MOYAMENSING], CREAM, 0.02, 0.5)
-    line([(gx(a), gy(b)) for a, b in PASSYUNK], CREAM, 0.02, 0.5)
-    line([(gx(13.5), gy(6)), (gx(13.5), gy(11))], CREAM, 0.02, 0.5)
-    for i, n in enumerate(COLS): text(gx(i), gy(0) - 0.62, n, 15, align="c", space=1, alpha=0.9)
-    for j, n in enumerate(ROWS): text(gx(0) - 0.62, gy(j) + 0.07, n, 15, align="r", space=1, alpha=0.9)
+    sw = 0.03 if plain else 0.02
+    for i in range(14): line([(gx(i), gy(0)), (gx(i), gy(11))], T["line"], sw, T["line_a"])
+    for j in range(12): line([(gx(0), gy(j)), (gx(13), gy(j))], T["line"], sw, T["line_a"])
+    line([(gx(a), gy(b)) for a, b in MOYAMENSING], T["line"], sw, T["line_a"])
+    line([(gx(a), gy(b)) for a, b in PASSYUNK], T["line"], sw, T["line_a"])
+    line([(gx(13.5), gy(6)), (gx(13.5), gy(11))], T["line"], sw, T["line_a"])
+    for i, n in enumerate(COLS): text(gx(i), gy(0) - 0.62, n, 15, align="c", space=1, alpha=0.95)
+    for j, n in enumerate(ROWS): text(gx(0) - 0.62, gy(j) + 0.07, n, 15, align="r", space=1, alpha=0.95)
     ang = math.degrees(math.atan2(11 * PITCH, 6.5 * PITCH))
-    text(gx(4.62) + 0.1, gy(3.18) + 0.1, "PASSYUNK AVE", 13, "BC-Medium", space=2, rot=ang, align="c", alpha=0.9)
-    text(gx(11.3) + 0.14, gy(1.5), "MOYAMENSING AVE", 13, "BC-Medium", space=2, rot=math.degrees(math.atan2(3, 0.5)), align="c", alpha=0.9)
-    text(gx(13.5) + 0.2, gy(8.5), "WATER ST", 13, "BC-Medium", space=2, rot=90, align="c", alpha=0.9)
+    text(gx(4.62) + 0.1, gy(3.18) + 0.1, "PASSYUNK AVE", 13, "med", space=2, rot=ang, align="c", alpha=0.95)
+    text(gx(11.3) + 0.14, gy(1.5), "MOYAMENSING AVE", 13, "med", space=2, rot=math.degrees(math.atan2(3, 0.5)), align="c", alpha=0.95)
+    text(gx(13.5) + 0.2, gy(8.5), "WATER ST", 13, "med", space=2, rot=90, align="c", alpha=0.95)
 
     if with_routes:
         for rid, (col, off, _, paths) in ROUTES.items():
-            for p in paths: line([(gx(a), gy(b)) for a, b in p], col, 0.07, 1.0, off)
+            for p in paths:
+                pts = [(gx(a), gy(b)) for a, b in p]
+                if T["casing"]: line(pts, T["casing"], 0.1, 1.0, off)
+                line(pts, col, 0.07, 1.0, off)
         for rid, cc, rr, deg in ARROWS:
             arrow(gx(cc) + ROUTES[rid][1], gy(rr) + ROUTES[rid][1], deg, ROUTES[rid][0])
         for rid, pts in BULLETS.items():
@@ -164,27 +209,32 @@ def board(filename, with_routes):
             hole(gx(i), gy(j), {"role": "street", "col": i, "row": j, "name": f"{COLS[i]} & {ROWS[j]}"})
     for j in (6, 7, 8, 9):
         hole(gx(10.5), gy(j), {"role": "street", "col": 10.5, "row": j, "name": f"MOYAMENSING & {ROWS[j]}"})
-    circle(gx(HOME[0]), gy(HOME[1]), 0.86, stroke=BRASS, width=0.05)
-    text(gx(HOME[0] + 0.5), gy(HOME[1] - 0.5) + 0.06, "HOME", 14, "BC-Bold", BRASS, "c", space=2)
+    circle(gx(HOME[0]), gy(HOME[1]), 0.86, stroke=T["home"], width=0.05)
+    if not plain: text(gx(HOME[0] + 0.5), gy(HOME[1] - 0.5) + 0.06, "HOME", 14, "bold", T["accent"], "c", space=2)
 
     # route key: eight slots, each with a colour lamp and a detour lamp
     ky = 21.25
-    text(1.0, ky - 0.45, "ROUTES", 16, "BC-SemiBold", BRASS, space=4)
-    text(23.0, ky - 0.45, "KEY LAMP SHOWS THE ROUTE COLOUR  ·  AMBER LAMP = DETOUR REPORTED", 13, "BC-Medium", CREAM, "r", space=2, alpha=0.9)
+    if not plain:
+        text(1.0, ky - 0.45, "ROUTES", 16, "semi", T["accent"], space=4)
+        text(23.0, ky - 0.45, "KEY LAMP SHOWS THE ROUTE COLOUR  ·  AMBER LAMP = DETOUR REPORTED", 13, "med", align="r", space=2, alpha=0.9)
     for n, rid in enumerate(KEY_ORDER):
         x = 1.2 + 5.5 * (n % 4); y = ky + 0.22 + 0.9 * (n // 4)
-        hole(x + 0.3, y, {"role": "route_key", "slot": n, "route": rid},
-             ring=ROUTES[rid][0] if with_routes else CREAM, ring_w=0.03 if with_routes else 0.02, ring_a=1.0 if with_routes else 0.7)
+        if with_routes and not plain: hole(x + 0.3, y, {"role": "route_key", "slot": n, "route": rid}, ROUTES[rid][0], 0.03, 1.0)
+        else: hole(x + 0.3, y, {"role": "route_key", "slot": n, "route": rid})
         if with_routes: key_label(x + 0.75, y, rid)
         else: slot(x + 0.75, y, KEY_W)
-        hole(x + 4.2, y, {"role": "detour", "slot": n, "route": rid}, ring=BRASS, ring_w=0.02, ring_a=1.0)
-        text(x + 4.2, y + 0.5, "DETOUR", 9.5, "BC-SemiBold", CREAM, "c", space=1.5)
+        if plain: hole(x + 4.2, y, {"role": "detour", "slot": n, "route": rid})
+        else: hole(x + 4.2, y, {"role": "detour", "slot": n, "route": rid}, T["accent"], 0.02, 1.0)
+        text(x + 4.2, y + 0.5, "DETOUR", 9.5, "semi", align="c", space=1.5)
 
     # countdown lamps
     cy = 24.45
-    line([(1.0, cy - 0.95), (23.0, cy - 0.95)], BRASS, 0.02)
-    text(1.0, cy - 0.5, "MINUTES TO NEXT BUS", 16, "BC-SemiBold", BRASS, space=4)
-    for k, s in enumerate(COUNT_STEPS): text(10.6 + 1.6 * k, cy - 0.5, s, 20, "BC-Bold", CREAM, "c", space=1)
+    if plain:
+        text(9.6, cy - 0.5, "MINUTES", 15, "semi", align="r", space=2)
+    else:
+        line([(1.0, cy - 0.95), (23.0, cy - 0.95)], T["accent"], 0.02)
+        text(1.0, cy - 0.5, "MINUTES TO NEXT BUS", 16, "semi", T["accent"], space=4)
+    for k, s in enumerate(COUNT_STEPS): text(10.6 + 1.6 * k, cy - 0.5, s, 20, "bold", align="c", space=1)
     for r, label in enumerate(COUNT_ROWS):
         y = cy + 0.85 * r
         if with_routes: count_label(1.0, y, label)
@@ -192,9 +242,10 @@ def board(filename, with_routes):
         for k, s in enumerate(COUNT_STEPS):
             hole(10.6 + 1.6 * k, y, {"role": "countdown", "row": r, "label": label.replace("  ·  ", ", "), "step": s})
 
-    text(1.0, 29.35, "LAMP LIT = BUS   ·   LAMP COLOUR = ROUTE   ·   BRASS RING = HOME", 13, "BC-Medium", CREAM, space=2, alpha=0.9)
-    if with_routes:
-        text(23.0, 29.35, "PLACEMENT GUIDE  ·  ROUTES PER SEPTA SCHEDULE DATA, NOVEMBER 2026", 13, "BC-Medium", BRASS, "r", space=2)
+    if not plain:
+        text(1.0, 29.35, "LAMP LIT = BUS   ·   LAMP COLOUR = ROUTE   ·   BRASS RING = HOME", 13, "med", space=2, alpha=0.9)
+        if with_routes:
+            text(23.0, 29.35, "PLACEMENT GUIDE  ·  ROUTES PER SEPTA SCHEDULE DATA, NOVEMBER 2026", 13, "med", T["accent"], "r", space=2)
     c.showPage(); c.save()
     return lamps
 
@@ -202,32 +253,32 @@ def magnet_sheet(filename):
     """Letter-size pages of labels, discs and arrows to print on magnetic sheet."""
     global c, PAGE_H
     PAGE_H = 8.5
-    c = canvas.Canvas(os.path.join(HERE, filename), pagesize=(11 * 72, 8.5 * 72))
+    c = canvas.Canvas(filename, pagesize=(11 * 72, 8.5 * 72))
     c.setTitle("Magnetic labels for the bus lamp board (print at 100%, letter landscape)")
-    def head(s): text(0.5, 0.55, s, 12, "BC-SemiBold", INK, space=1.5)
-    # page 1: stop labels
-    head("STOP LABELS  ·  PRINT AT 100% ON MAGNETIC SHEET  ·  CUT ALONG THE BRASS BORDERS  ·  BLANKS ARE SPARES")
+    def head(s): text(0.5, 0.55, s, 12, "semi", "#2b2a26", space=1.5)
+    head("STOP LABELS  ·  PRINT AT 100% ON MAGNETIC SHEET  ·  CUT OUT EACH PLATE  ·  BLANKS ARE SPARES")
     for r, label in enumerate(COUNT_ROWS + ["", ""]):
         count_label(0.5, 1.2 + 0.85 * r, label)
-    # route discs down the right-hand side
     for n, rid in enumerate(KEY_ORDER):
         for k in range(4): bullet(8.6 + 0.62 * k, 1.2 + 0.62 * n, rid, ROUTES[rid][0])
     c.showPage()
-    # page 2: route labels and arrows
     head("ROUTE LABELS AND ARROWS  ·  PRINT AT 100% ON MAGNETIC SHEET  ·  BLANKS ARE SPARES")
     for n, rid in enumerate(KEY_ORDER + [None] * 4):
         key_label(0.5 + 3.4 * (n % 3), 1.2 + 0.85 * (n // 3), rid)
     for n, rid in enumerate(KEY_ORDER):
         for k in range(4):
             x, y = 0.75 + 0.62 * (n * 2 + k % 2), 5.2 + 0.62 * (k // 2)
-            box(x - 0.25, y - 0.25, 0.5, 0.5, BG)
+            box(x - 0.25, y - 0.25, 0.5, 0.5, T["bg"])
             arrow(x, y, 0, ROUTES[rid][0], 0.9)
-    text(0.5, 6.75, "ARROWS: FOUR PER ROUTE. TURN EACH ONE TO POINT THE WAY THE BUS RUNS.", 11, "BC-Medium", INK, space=1)
+    text(0.5, 6.75, "ARROWS: FOUR PER ROUTE. TURN EACH ONE TO POINT THE WAY THE BUS RUNS.", 11, "med", "#2b2a26", space=1)
     c.showPage(); c.save()
 
-board("bus-board-24x30.pdf", with_routes=True)
-lamps = board("bus-board-base-24x30.pdf", with_routes=False)
-magnet_sheet("magnet-labels-letter.pdf")
+for name, theme in THEMES.items():
+    T = theme
+    out = os.path.join(HERE, theme["dir"]); os.makedirs(out, exist_ok=True)
+    board(os.path.join(out, "bus-board-24x30.pdf"), with_routes=True)
+    lamps = board(os.path.join(out, "bus-board-base-24x30.pdf"), with_routes=False)
+    magnet_sheet(os.path.join(out, "magnet-labels-letter.pdf"))
 json.dump({"sheet_in": [W_IN, H_IN], "hole_diameter_mm": 12, "lamps": lamps},
           open(os.path.join(HERE, "lamps.json"), "w"), indent=1)
 print("lamps:", len(lamps), {r: sum(1 for l in lamps if l["role"] == r) for r in ("street", "route_key", "detour", "countdown")})
