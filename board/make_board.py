@@ -37,6 +37,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for w in ("Medium", "SemiBold", "Bold"):
     pdfmetrics.registerFont(TTFont("BC-" + w, os.path.join(HERE, "fonts", f"BarlowCondensed-{w}.ttf")))
 pdfmetrics.registerFont(TTFont("RG", os.path.join(HERE, "fonts", "routed-gothic.ttf")))
+# Nimbus Sans is an open equivalent of Helvetica, the typeface of SEPTA's wordmark and older signs.
+for w in ("NimbusSans-Bold", "NimbusSans-Regular", "NimbusSansNarrow-Bold", "NimbusSansNarrow-Regular"):
+    pdfmetrics.registerFont(TTFont(w, os.path.join(HERE, "fonts", w + ".ttf")))
+LOGO = os.path.join(HERE, "assets", "septa-logo.png")   # SEPTA's logo, supplied by the owner; a SEPTA trademark
+SHOW_LOGO = not os.environ.get("NO_LOGO")   # NO_LOGO=1 leaves the logo off, for mockups shown elsewhere
 
 W_IN, H_IN = 24.0, 30.0
 PITCH = 1.5                      # inches between street lamps
@@ -50,8 +55,8 @@ KEY_W, COUNT_W, LABEL_H = 3.0, 7.5, 0.54   # label slot sizes, inches
 THEMES = {
     "classic": dict(dir="", bg="#1d3530", line="#eadfc2", line_a=0.5, text="#eadfc2", accent="#c9a24a", hole="#0b1815",
                     ring="#eadfc2", ring_w=0.012, ring_a=0.55, plate="#efe5cc", plate_text="#2b2a26", plate_edge="#c9a24a",
-                    slot="#162a26", slot_edge="#c9a24a", home="#c9a24a", casing=None, plain=False,
-                    f_bold="BC-Bold", f_semi="BC-SemiBold", f_med="BC-Medium", fscale=1.0),
+                    slot="#162a26", slot_edge="#c9a24a", home="#c9a24a", casing=None, plain=False, logo=True,
+                    f_bold="NimbusSans-Bold", f_semi="NimbusSansNarrow-Bold", f_med="NimbusSansNarrow-Regular", fscale=0.9),
     "modelboard": dict(dir="variants/modelboard", bg="#121413", line="#e9e7df", line_a=0.6, text="#e9e7df", accent="#e9e7df", hole="#000000",
                     ring="#8d8d88", ring_w=0.03, ring_a=1.0, plate="#e9e7df", plate_text="#121413", plate_edge=None,
                     slot="#090a09", slot_edge="#5c5c58", home="#e9e7df", casing=None, plain=True,
@@ -188,7 +193,11 @@ def board(filename, with_routes):
         for sx in (1.2, 7.4): circle(sx, 1.4, 0.09, fill=T["plate_text"], alpha=0.55)
         text(4.3, 1.52, "SOUTH PHILADELPHIA DISTRICT", 21, "bold", T["plate_text"], "c", space=2)
     else:
-        text(1.0, 1.45, "SOUTH PHILADELPHIA SURFACE LINES", 58, "bold", space=5)
+        text(1.0, 1.45, "SOUTH PHILADELPHIA SURFACE LINES", 56, "bold", space=3)
+        if T.get("logo") and SHOW_LOGO:                 # logo on a white enamel-style plate, top right
+            box(21.5, 0.3, 1.5, 1.5, "#ffffff")
+            px, py = P(21.6, 1.7)
+            c.drawImage(LOGO, px, py, 1.3 * 72, 1.3 * 72)
         line([(1.0, 1.95), (23.0, 1.95)], T["accent"], 0.02)
 
     # streets
