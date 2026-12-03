@@ -1,11 +1,11 @@
 <title>Bus Board Live Preview</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* Layout: the board itself, drawn to the print's proportions, with a status line above and a plain-text readout below. */
 :root {
   --bg: #f3f1ea; --fg: #1f2623; --muted: #55605a; --rule: #cfd2c8; --panel: #fbfaf6; --accent: #1d4a40; --warn: #8a4b12;
-  --display: 'Helvetica Neue', Helvetica, Arimo, Arial, sans-serif; --body: 'Inter', system-ui, sans-serif;
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif; --body: 'Inter', system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #14201c; --fg: #e9e5d6; --muted: #a9b3ab; --rule: #33443e; --panel: #1b2a25; --accent: #c9a24a; --warn: #e6b06a; color-scheme: dark } }
@@ -14,8 +14,8 @@
 body { background: var(--bg); color: var(--fg); font: 16px/1.5 var(--body);
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 48px; }
 main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
-h1 { font: 700 1.9rem/1.05 var(--display); letter-spacing: 0.02em; text-transform: uppercase; margin: 0; }
-h2 { font: 700 1.05rem/1.1 var(--display); letter-spacing: 0.06em; text-transform: uppercase; margin: 0; color: var(--accent); }
+h1 { font: 700 2.2rem/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; margin: 0; }
+h2 { font: 700 1.2rem/1.1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; margin: 0; color: var(--accent); }
 p { margin: 0; }
 #status { font-weight: 600; }
 #status.snapshot { color: var(--warn); }
@@ -164,7 +164,7 @@ function el(name, attrs, text) {
 }
 function label(x, y, s, size, anchor, fill, weight) {
   return el('text', {x: x, y: y, 'font-size': size, 'text-anchor': anchor || 'start', fill: fill || '#eadfc2', 'font-weight': weight || 600,
-                     'font-family': "'Helvetica Neue',Helvetica,Arimo,Arial,sans-serif", 'letter-spacing': 0.01}, s);
+                     'font-family': "'Barlow Condensed','Arial Narrow',sans-serif", 'letter-spacing': 0.02}, s);
 }
 function lamp(x, y) {            // socket plus a glow and core that render() colours
   el('circle', {cx: x, cy: y, r: 0.31, fill: 'none', stroke: '#eadfc2', 'stroke-opacity': 0.4, 'stroke-width': 0.012});
@@ -178,10 +178,10 @@ function lamp(x, y) {            // socket plus a glow and core that render() co
   };
 }
 el('rect', {x: 0, y: 0, width: 24, height: 30, fill: '#1d3530'});
-label(1, 1.45, 'SOUTH PHILADELPHIA SURFACE LINES', 0.7, 'start', '#eadfc2', 700).setAttribute('letter-spacing', 0.04);
+label(1, 1.45, 'SOUTH PHILADELPHIA SURFACE LINES', 0.8, 'start', '#eadfc2', 700).setAttribute('letter-spacing', 0.07);
 el('path', {d: 'M1 1.95H23', stroke: '#c9a24a', 'stroke-width': 0.02});
-COLS.forEach(function (n, i) { label(gx(i), gy(0) - 0.62, n, 0.23, 'middle', '#eadfc2', 700); });
-ROWS.forEach(function (n, j) { label(gx(0) - 0.62, gy(j) + 0.085, n, 0.23, 'end', '#eadfc2', 700); });
+COLS.forEach(function (n, i) { label(gx(i), gy(0) - 0.62, n, 0.28, 'middle'); });
+ROWS.forEach(function (n, j) { label(gx(0) - 0.62, gy(j) + 0.095, n, 0.28, 'end'); });
 var grid = el('path', {d: COLS.map(function (n, i) { return 'M' + gx(i) + ' ' + gy(0) + 'V' + gy(11); }).join('') +
                          ROWS.map(function (n, j) { return 'M' + gx(0) + ' ' + gy(j) + 'H' + gx(13); }).join('') +
                          'M' + gx(6.5) + ' ' + gy(0) + 'L' + gx(0) + ' ' + gy(11),
@@ -204,19 +204,19 @@ routes.forEach(function (r, n) {
   var k = keyPos(n);
   setKey.push(lamp(k.x + 0.3, k.y));
   el('rect', {x: k.x + 0.75, y: k.y - 0.27, width: 3, height: 0.54, fill: '#efe5cc', stroke: '#c9a24a', 'stroke-width': 0.03});
-  label(k.x + 2.25, k.y + 0.115, 'ROUTE ' + r.id, 0.31, 'middle', '#2b2a26', 700);
+  label(k.x + 2.25, k.y + 0.125, 'ROUTE ' + r.id, 0.35, 'middle', '#2b2a26', 700);
   setDetour.push(lamp(k.x + 4.2, k.y));
-  label(k.x + 4.2, k.y + 0.52, 'DETOUR', 0.14, 'middle', '#eadfc2', 700);
+  label(k.x + 4.2, k.y + 0.52, 'DETOUR', 0.165, 'middle');
 });
 el('path', {d: 'M1 ' + (CY - 0.95) + 'H23', stroke: '#c9a24a', 'stroke-width': 0.02});
-label(9.6, CY - 0.5, 'MINUTES', 0.17, 'end', '#eadfc2', 700);
-STEPS.forEach(function (s, k) { label(10.6 + 1.6 * k, CY - 0.47, s, 0.37, 'middle', '#eadfc2', 700); });
+label(9.6, CY - 0.5, 'MINUTES', 0.21, 'end');
+STEPS.forEach(function (s, k) { label(10.6 + 1.6 * k, CY - 0.47, s, 0.42, 'middle', '#eadfc2', 700); });
 var DIRNAME = {N: 'NORTH', S: 'SOUTH', E: 'EAST', W: 'WEST'};
 var rowName = CONFIG.countdown.map(function (row) { return row.route + ' ' + DIRNAME[row.legs[0].dir] + '  ·  ' + row.stop.replace(/ (St|Av)\b/g, '').toUpperCase(); });
 var setCount = CONFIG.countdown.map(function (row, r) {
   var y = CY + 0.85 * r;
   el('rect', {x: 1, y: y - 0.27, width: 7.5, height: 0.54, fill: '#efe5cc', stroke: '#c9a24a', 'stroke-width': 0.03});
-  label(1.2, y + 0.085, rowName[r], 0.2, 'start', '#2b2a26', 700);
+  label(1.2, y + 0.1, rowName[r], 0.24, 'start', '#2b2a26', 700);
   return STEPS.map(function (s, k) { return lamp(10.6 + 1.6 * k, y); });
 });
 
