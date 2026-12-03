@@ -196,9 +196,13 @@ def board(filename, with_routes):
     else:
         text(1.0, 1.45, "SOUTH PHILADELPHIA SURFACE LINES", 58, "bold", space=5)
         if T.get("logo") and SHOW_LOGO:                 # logo on a white enamel-style plate, top right
-            box(21.5, 0.3, 1.5, 1.5, "#ffffff")
-            px, py = P(21.6, 1.7)
-            c.drawImage(LOGO, px, py, 1.3 * 72, 1.3 * 72)
+            side, pad = 1.3, 0.13               # white plate with even clear space around the logo
+            x, y = 23.0 - side, 0.42
+            c.setFillColor(HexColor("#ffffff"))
+            px, py = P(x, y + side)
+            c.roundRect(px, py, side * 72, side * 72, 0.07 * 72, stroke=0, fill=1)
+            px, py = P(x + pad, y + side - pad)
+            c.drawImage(LOGO, px, py, (side - 2 * pad) * 72, (side - 2 * pad) * 72, preserveAspectRatio=True, anchor="c")
         line([(1.0, 1.95), (23.0, 1.95)], T["accent"], 0.02)
 
     # streets
