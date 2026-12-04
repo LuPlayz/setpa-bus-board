@@ -45,6 +45,10 @@ LOGO = os.path.join(HERE, "assets", "septa-logo.png")   # SEPTA's logo, supplied
 SHOW_LOGO = not os.environ.get("NO_LOGO")   # NO_LOGO=1 leaves the logo off, for mockups shown elsewhere
 
 W_IN, H_IN = 24.0, 30.0
+# Vertical layout for each sheet height (inches): map top, header shift, key and countdown positions.
+DIMS = {30: dict(h=30.0, y0=3.3, hdr=0.0, ky=21.25, key_pitch=0.9, cy=24.45, count_pitch=0.85),
+        36: dict(h=36.0, y0=4.4, hdr=0.5, ky=22.9, key_pitch=1.1, cy=27.3, count_pitch=1.25)}
+D = DIMS[30]
 PITCH = 1.5                      # inches between street lamps
 X0, Y0 = 2.75, 3.3               # Broad & Washington
 HOLE = 12 / 25.4                 # 12 mm lamp hole
@@ -194,16 +198,16 @@ def board(filename, with_routes):
         for sx in (1.2, 7.4): circle(sx, 1.4, 0.09, fill=T["plate_text"], alpha=0.55)
         text(4.3, 1.52, "SOUTH PHILADELPHIA DISTRICT", 21, "bold", T["plate_text"], "c", space=2)
     else:
-        text(1.0, 1.45, "SOUTH PHILADELPHIA SURFACE LINES", 58, "bold", space=5)
+        text(1.0, 1.45 + D["hdr"], "SOUTH PHILADELPHIA SURFACE LINES", 58, "bold", space=5)
         if T.get("logo") and SHOW_LOGO:                 # logo on a white enamel-style plate, top right
             side, pad = 1.3, 0.13               # white plate with even clear space around the logo
-            x, y = 23.0 - side, 0.42
+            x, y = 23.0 - side, 0.42 + D["hdr"]
             c.setFillColor(HexColor("#ffffff"))
             px, py = P(x, y + side)
             c.roundRect(px, py, side * 72, side * 72, 0.07 * 72, stroke=0, fill=1)
             px, py = P(x + pad, y + side - pad)
             c.drawImage(LOGO, px, py, (side - 2 * pad) * 72, (side - 2 * pad) * 72, preserveAspectRatio=True, anchor="c")
-        line([(1.0, 1.95), (23.0, 1.95)], T["accent"], 0.02)
+        line([(1.0, 1.95 + D["hdr"]), (23.0, 1.95 + D["hdr"])], T["accent"], 0.02)
 
     # streets
     sw = 0.03 if plain else 0.02
@@ -243,9 +247,9 @@ def board(filename, with_routes):
     if not plain: text(gx(HOME[0] + 0.5), gy(HOME[1] - 0.5) + 0.06, "HOME", 14, "bold", T["accent"], "c", space=2)
 
     # route key: eight slots, each with a colour lamp and a detour lamp
-    ky = 21.25
+    ky = D["ky"]
     for n, rid in enumerate(KEY_ORDER):
-        x = 1.2 + 5.5 * (n % 4); y = ky + 0.22 + 0.9 * (n // 4)
+        x = 1.2 + 5.5 * (n % 4); y = ky + 0.22 + D["key_pitch"] * (n // 4)
         if with_routes and not plain: hole(x + 0.3, y, {"role": "route_key", "slot": n, "route": rid}, ROUTES[rid][0], 0.03, 1.0)
         else: hole(x + 0.3, y, {"role": "route_key", "slot": n, "route": rid})
         if with_routes: key_label(x + 0.75, y, rid)
@@ -255,12 +259,12 @@ def board(filename, with_routes):
         text(x + 4.2, y + 0.52, "DETOUR", 12, "semi", align="c", space=1.5)
 
     # countdown lamps
-    cy = 24.45
+    cy = D["cy"]
     text(9.6, cy - 0.5, "MINUTES", 15, "semi", align="r", space=2)
     if not plain: line([(1.0, cy - 0.95), (23.0, cy - 0.95)], T["accent"], 0.02)
     for k, s in enumerate(COUNT_STEPS): text(10.6 + 1.6 * k, cy - 0.47, s, 30, "bold", align="c", space=1)
     for r, label in enumerate(COUNT_ROWS):
-        y = cy + 0.85 * r
+        y = cy + D["count_pitch"] * r
         if with_routes: count_label(1.0, y, label)
         else: slot(1.0, y, COUNT_W)
         for k, s in enumerate(COUNT_STEPS):
@@ -337,9 +341,10 @@ def wiring_order(lamps):
         if i: hidden += [i] * (math.ceil(dist(chain[i - 1], l) / MAX_HOP - 1e-6) - 1)
     return chain, hidden
 
-def build(layout, themes, lamps_file):
-    global T, LAYOUT
+def build(layout, themes, lamps_file, height=30):
+    global T, LAYOUT, D, H_IN, Y0
     LAYOUT = layout
+    D = DIMS[height]; H_IN = D["h"]; Y0 = D["y0"]
     for name, sub in themes:
         T = THEMES[name]
         out = os.path.join(HERE, sub); os.makedirs(out, exist_ok=True)
@@ -357,3 +362,6 @@ def build(layout, themes, lamps_file):
 build("corners", [("classic-no-streets", "variants/every-corner")], "variants/every-corner/lamps.json")
 # The current design: lamps only where routes run.
 build("routes", [(name, theme["dir"]) for name, theme in THEMES.items()], "lamps.json")
+# The same design on a 24 x 36 in sheet, a standard poster and frame size, with more room between sections.
+build("routes", [("classic", "variants/tall-24x36"), ("classic-no-streets", "variants/tall-24x36/no-streets")],
+      "variants/tall-24x36/lamps.json", height=36)
