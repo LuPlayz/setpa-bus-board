@@ -177,6 +177,48 @@ def count_label(x, y, label):
 def slot(x, y, w):
     box(x, y - LABEL_H / 2, w, LABEL_H, T["slot"], T["slot_edge"], 0.015)
 
+# Arrivals table: one row per route. The two directions sit either side and count in towards DUE in the middle.
+# route, (direction letter, name, nearest stop) for the left side, the same for the right side
+CONVERGE = [("29", ("E", "EAST", "MORRIS & 5TH"), ("W", "WEST", "TASKER & 5TH")),
+            ("57", ("N", "NORTH", "MOYAMENSING & MORRIS"), ("S", "SOUTH", "MOYAMENSING & MORRIS")),
+            ("47", ("N", "NORTH", "7TH & MORRIS"), ("S", "SOUTH", "8TH & MORRIS")),
+            ("79", ("E", "EAST", "SNYDER & 5TH"), ("W", "WEST", "SNYDER & 5TH")),
+            ("7",  ("N", "NORTH", "FRONT & MORRIS"), ("S", "SOUTH", "WATER & MORRIS")),
+            ("45", ("N", "NORTH", "11TH & MORRIS"), ("S", "SOUTH", "12TH & MORRIS")),
+            ("64", ("E", "EAST", "WASHINGTON & 5TH"), ("W", "WEST", "WASHINGTON & 5TH")),
+            ("4",  ("N", "NORTH", "BROAD & MORRIS"), ("S", "SOUTH", "BROAD & MORRIS"))]
+CONVERGE_STEPS = ["20+", "15", "10", "6", "3", "DUE"]      # outermost lamp first
+BOTTOM = "table"          # "table": route key plus countdown rows; "converge": the arrivals table above
+CV = dict(top=22.25, head=23.05, row0=23.75, pitch=1.4, mid=12.0, gap=0.6, step=1.2, plate_w=2.8, plate_h=0.6, detour_x=1.3)
+
+def converge_plate(x, y, rid, side, with_routes):
+    w, h = CV["plate_w"], CV["plate_h"]
+    if not with_routes:
+        box(x, y - h / 2, w, h, T["slot"], T["slot_edge"], 0.015); return
+    box(x, y - h / 2, w, h, T["plate"], T["plate_edge"], 0.03)
+    box(x + (0.06 if side == "L" else w - 0.2), y - h / 2 + 0.06, 0.14, h - 0.12, ROUTES[rid][0])   # route colour
+    tx = x + (0.32 if side == "L" else 0.14)
+    d = next(r for r in CONVERGE if r[0] == rid)[1 if side == "L" else 2]
+    text(tx, y + 0.02, f"{rid} {d[1]}", 17, "bold", T["plate_text"], space=1)
+    text(tx, y + 0.2, d[2], 9, "semi", T["plate_text"], space=0.6)
+
+def converge_table(hole, with_routes):
+    line([(1.0, CV["top"]), (23.0, CV["top"])], T["accent"], 0.02)
+    xs = {"L": [CV["mid"] - CV["gap"] - CV["step"] * (5 - k) for k in range(6)],     # 20+ ... DUE, left to right
+          "R": [CV["mid"] + CV["gap"] + CV["step"] * (5 - k) for k in range(6)]}     # 20+ ... DUE, right to left
+    for side in "LR":
+        for k, s in enumerate(CONVERGE_STEPS[:-1]): text(xs[side][k], CV["head"], s, 26, "bold", align="c", space=1)
+    text(CV["mid"], CV["head"], "DUE", 26, "bold", align="c", space=1)
+    text(CV["detour_x"], CV["head"] - 0.03, "DETOUR", 11, "semi", align="c", space=1.2)
+    for r, (rid, left, right) in enumerate(CONVERGE):
+        y = CV["row0"] + CV["pitch"] * r
+        hole(CV["detour_x"], y, {"role": "detour", "route": rid, "trow": r}, T["accent"], 0.02, 1.0)
+        converge_plate(1.9, y, rid, "L", with_routes)
+        converge_plate(24 - 1.9 - CV["plate_w"], y, rid, "R", with_routes)
+        for side, d in (("L", left), ("R", right)):
+            for k, s in enumerate(CONVERGE_STEPS):
+                hole(xs[side][k], y, {"role": "countdown", "route": rid, "dir": d[0], "stop": d[2], "step": s, "trow": r})
+
 def board(filename, with_routes):
     """Draw the 24 x 30 sheet in the current theme. Returns the lamp list."""
     global c, PAGE_H
@@ -246,29 +288,32 @@ def board(filename, with_routes):
     circle(gx(HOME[0]), gy(HOME[1]), 0.86, stroke=T["home"], width=0.05)
     if not plain: text(gx(HOME[0] + 0.5), gy(HOME[1] - 0.5) + 0.06, "HOME", 14, "bold", T["accent"], "c", space=2)
 
-    # route key: eight slots, each with a colour lamp and a detour lamp
-    ky = D["ky"]
-    for n, rid in enumerate(KEY_ORDER):
-        x = 1.2 + 5.5 * (n % 4); y = ky + 0.22 + D["key_pitch"] * (n // 4)
-        if with_routes and not plain: hole(x + 0.3, y, {"role": "route_key", "slot": n, "route": rid}, ROUTES[rid][0], 0.03, 1.0)
-        else: hole(x + 0.3, y, {"role": "route_key", "slot": n, "route": rid})
-        if with_routes: key_label(x + 0.75, y, rid)
-        else: slot(x + 0.75, y, KEY_W)
-        if plain: hole(x + 4.2, y, {"role": "detour", "slot": n, "route": rid})
-        else: hole(x + 4.2, y, {"role": "detour", "slot": n, "route": rid}, T["accent"], 0.02, 1.0)
-        text(x + 4.2, y + 0.52, "DETOUR", 12, "semi", align="c", space=1.5)
+    if BOTTOM == "converge":
+        converge_table(hole, with_routes)
+    else:
+        # route key: eight slots, each with a colour lamp and a detour lamp
+        ky = D["ky"]
+        for n, rid in enumerate(KEY_ORDER):
+            x = 1.2 + 5.5 * (n % 4); y = ky + 0.22 + D["key_pitch"] * (n // 4)
+            if with_routes and not plain: hole(x + 0.3, y, {"role": "route_key", "slot": n, "route": rid}, ROUTES[rid][0], 0.03, 1.0)
+            else: hole(x + 0.3, y, {"role": "route_key", "slot": n, "route": rid})
+            if with_routes: key_label(x + 0.75, y, rid)
+            else: slot(x + 0.75, y, KEY_W)
+            if plain: hole(x + 4.2, y, {"role": "detour", "slot": n, "route": rid})
+            else: hole(x + 4.2, y, {"role": "detour", "slot": n, "route": rid}, T["accent"], 0.02, 1.0)
+            text(x + 4.2, y + 0.52, "DETOUR", 12, "semi", align="c", space=1.5)
 
-    # countdown lamps
-    cy = D["cy"]
-    text(9.6, cy - 0.5, "MINUTES", 15, "semi", align="r", space=2)
-    if not plain: line([(1.0, cy - 0.95), (23.0, cy - 0.95)], T["accent"], 0.02)
-    for k, s in enumerate(COUNT_STEPS): text(10.6 + 1.6 * k, cy - 0.47, s, 30, "bold", align="c", space=1)
-    for r, label in enumerate(COUNT_ROWS):
-        y = cy + D["count_pitch"] * r
-        if with_routes: count_label(1.0, y, label)
-        else: slot(1.0, y, COUNT_W)
-        for k, s in enumerate(COUNT_STEPS):
-            hole(10.6 + 1.6 * k, y, {"role": "countdown", "row": r, "label": label.replace("  ·  ", ", "), "step": s})
+        # countdown lamps
+        cy = D["cy"]
+        text(9.6, cy - 0.5, "MINUTES", 15, "semi", align="r", space=2)
+        if not plain: line([(1.0, cy - 0.95), (23.0, cy - 0.95)], T["accent"], 0.02)
+        for k, s in enumerate(COUNT_STEPS): text(10.6 + 1.6 * k, cy - 0.47, s, 30, "bold", align="c", space=1)
+        for r, label in enumerate(COUNT_ROWS):
+            y = cy + D["count_pitch"] * r
+            if with_routes: count_label(1.0, y, label)
+            else: slot(1.0, y, COUNT_W)
+            for k, s in enumerate(COUNT_STEPS):
+                hole(10.6 + 1.6 * k, y, {"role": "countdown", "row": r, "label": label.replace("  ·  ", ", "), "step": s})
 
     c.showPage(); c.save()
     return lamps
@@ -331,9 +376,9 @@ def wiring_order(lamps):
                     after = dist(path[i - 1], path[j]) + dist(path[i], path[j + 1])
                     if after < before - 1e-9:
                         path[i:j + 1] = reversed(path[i:j + 1]); improved = True
-    keys = [[l for l in lamps if l["role"] in ("route_key", "detour") and l["slot"] // 4 == k] for k in range(2)]
-    count = [[l for l in lamps if l["role"] == "countdown" and l["row"] == r] for r in range(len(COUNT_ROWS))]
-    chain = path + snake(keys) + snake(count)
+    below = [l for l in lamps if l["role"] != "street"]            # key, detour and countdown lamps, row by row
+    rows = [[l for l in below if l["y_in"] == y] for y in sorted({l["y_in"] for l in below})]
+    chain = path + snake(rows)
     assert len(chain) == len(lamps)
     hidden = []                           # lamp numbers that need an unused pixel wired in before them
     for i, l in enumerate(chain):
@@ -341,9 +386,9 @@ def wiring_order(lamps):
         if i: hidden += [i] * (math.ceil(dist(chain[i - 1], l) / MAX_HOP - 1e-6) - 1)
     return chain, hidden
 
-def build(layout, themes, lamps_file, height=30):
-    global T, LAYOUT, D, H_IN, Y0
-    LAYOUT = layout
+def build(layout, themes, lamps_file, height=30, bottom="table"):
+    global T, LAYOUT, D, H_IN, Y0, BOTTOM
+    LAYOUT = layout; BOTTOM = bottom
     D = DIMS[height]; H_IN = D["h"]; Y0 = D["y0"]
     for name, sub in themes:
         T = THEMES[name]
@@ -365,3 +410,6 @@ build("routes", [("classic", "variants/24x30"), ("classic-no-streets", "variants
       "variants/24x30/lamps.json", height=30)
 # The current design: 24 x 36 in, lamps only where routes run. lamps.json here is what the firmware uses.
 build("routes", [(name, theme["dir"]) for name, theme in THEMES.items()], "lamps.json", height=36)
+# Proposed: the arrivals table, with every route and both directions counting in towards DUE.
+build("routes", [("classic", "variants/converge"), ("classic-no-streets", "variants/converge/no-streets")],
+      "variants/converge/lamps.json", height=36, bottom="converge")
