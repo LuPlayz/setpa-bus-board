@@ -49,7 +49,7 @@ first power-up.
 
 The LED chain starts at the top-right corner (Front & Washington) and snakes
 down the map row by row, then through the two route-key rows, then the six
-countdown rows, ending at the bottom right. `board/lamps.json` gives every
+countdown rows, ending at the bottom right. `board/lamps.json` (for the 24 × 36 in board) gives every
 lamp's position and its number in the chain (`led`).
 
 If a gap between two lamps is longer than the wire between pixels, leave an

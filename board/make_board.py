@@ -1,4 +1,4 @@
-"""Generate the print files for the South Philadelphia bus lamp board.
+"""Generate the print files for the South Philadelphia bus lamp board (24 x 36 in).
 
 Lamps sit only at corners a bus route passes (LAYOUT = "routes"); the earlier
 every-corner layout is kept in variants/every-corner/. Three looks share one
@@ -10,12 +10,12 @@ set of lamp positions, so the drilling is the same whichever is printed:
 The two plainer looks are written to variants/<name>/.
 
 For each look:
-  bus-board-base-24x30.pdf   The sheet to print: streets, street names, lamp
+  bus-board-base-24x36.pdf   The sheet to print: streets, street names, lamp
                              holes and empty label slots. No routes, so it
                              never needs reprinting when SEPTA changes them.
   magnet-labels-letter.pdf   Route labels, stop labels, route-number discs and
                              arrows to print on magnetic sheet and cut out.
-  bus-board-24x30.pdf        Placement guide: the base with every route line
+  bus-board-guide-24x36.pdf  Placement guide: the base with every route line
                              and label drawn where the tape and magnets go.
 lamps.json holds the hole positions (inches from the sheet's top-left corner)
 and each lamp's role, for the firmware.
@@ -348,8 +348,8 @@ def build(layout, themes, lamps_file, height=30):
     for name, sub in themes:
         T = THEMES[name]
         out = os.path.join(HERE, sub); os.makedirs(out, exist_ok=True)
-        board(os.path.join(out, "bus-board-24x30.pdf"), with_routes=True)
-        lamps = board(os.path.join(out, "bus-board-base-24x30.pdf"), with_routes=False)
+        board(os.path.join(out, f"bus-board-guide-24x{height}.pdf"), with_routes=True)
+        lamps = board(os.path.join(out, f"bus-board-base-24x{height}.pdf"), with_routes=False)
         magnet_sheet(os.path.join(out, "magnet-labels-letter.pdf"))
     lamps, hidden = wiring_order(lamps)
     json.dump({"sheet_in": [W_IN, H_IN], "hole_diameter_mm": 12, "layout": layout, "max_hop_in": MAX_HOP,
@@ -358,10 +358,10 @@ def build(layout, themes, lamps_file, height=30):
     print(f"{layout}: {len(lamps)} lamps", {r: sum(1 for l in lamps if l["role"] == r) for r in ("street", "route_key", "detour", "countdown")},
           f"+ {len(hidden)} unused pixels for hops over {MAX_HOP} in (longest hop {max(hops):.1f} in) = {len(lamps) + len(hidden)} pixels")
 
-# The earlier design, a lamp at every corner, kept for reference.
-build("corners", [("classic-no-streets", "variants/every-corner")], "variants/every-corner/lamps.json")
-# The current design: lamps only where routes run.
-build("routes", [(name, theme["dir"]) for name, theme in THEMES.items()], "lamps.json")
-# The same design on a 24 x 36 in sheet, a standard poster and frame size, with more room between sections.
-build("routes", [("classic", "variants/tall-24x36"), ("classic-no-streets", "variants/tall-24x36/no-streets")],
-      "variants/tall-24x36/lamps.json", height=36)
+# The earlier design, a lamp at every corner on a 24 x 30 in sheet, kept for reference.
+build("corners", [("classic-no-streets", "variants/every-corner")], "variants/every-corner/lamps.json", height=30)
+# The 24 x 30 in sheet, kept in case the shorter size is wanted.
+build("routes", [("classic", "variants/24x30"), ("classic-no-streets", "variants/24x30/no-streets")],
+      "variants/24x30/lamps.json", height=30)
+# The current design: 24 x 36 in, lamps only where routes run. lamps.json here is what the firmware uses.
+build("routes", [(name, theme["dir"]) for name, theme in THEMES.items()], "lamps.json", height=36)

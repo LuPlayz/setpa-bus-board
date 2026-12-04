@@ -33,7 +33,7 @@ section { display: flex; flex-direction: column; gap: 10px; }
   <h1>Bus Board Live Preview</h1>
   <p id="status">Loading bus positions…</p>
   <p><label for="lines"><input type="checkbox" id="lines" checked> Show street lines</label></p>
-  <div class="frame"><svg id="board" viewBox="0 0 24 30" role="img" aria-label="The bus lamp board with lamps lit where buses are now"></svg></div>
+  <div class="frame"><svg id="board" viewBox="0 0 24 36" role="img" aria-label="The bus lamp board with lamps lit where buses are now"></svg></div>
   <section>
     <h2>Minutes to next bus</h2>
     <table id="readout"></table>
@@ -48,7 +48,7 @@ var CONFIG = /*CONFIG*/null;
 var SNAPSHOT = /*SNAPSHOT*/null;
 
 // ---- board geometry, matching board/make_board.py ----
-var PITCH = 1.5, X0 = 2.75, Y0 = 3.3;
+var PITCH = 1.5, X0 = 2.75, Y0 = 4.4;   // 24 x 36 in sheet
 var COLS = ['BROAD','13TH','12TH','11TH','10TH','9TH','8TH','7TH','6TH','5TH','4TH','3RD','2ND','FRONT'];
 var ROWS = ['WASHINGTON','ELLSWORTH','FEDERAL','WHARTON','REED','DICKINSON','TASKER','MORRIS','MOORE','MIFFLIN','McKEAN','SNYDER'];
 var STEPS = ['20+','20','15','10','6','4','2','DUE'];
@@ -68,8 +68,8 @@ var street = /*STREET*/null;                              // lamps on the map: [
 var SNAP = /*SNAP*/0.8;
 var routes = CONFIG.routes;                              // key slots, in order
 var slotOf = {}; routes.forEach(function (r, n) { slotOf[r.id] = n; });
-function keyPos(n) { return {x: 1.2 + 5.5 * (n % 4), y: 21.47 + 0.9 * Math.floor(n / 4)}; }
-var CY = 24.45;
+function keyPos(n) { return {x: 1.2 + 5.5 * (n % 4), y: 23.12 + 1.1 * Math.floor(n / 4)}; }
+var CY = 27.3;
 
 // ---- the same logic as firmware/src/core/core.h ----
 var A = [[601.5772301207958, -130.05856085499516, 50412.71398664176], [-120.13102108621885, -815.8229725579321, 23552.228805287905]];
@@ -177,9 +177,9 @@ function lamp(x, y) {            // socket plus a glow and core that render() co
     core.setAttribute('fill', color); core.setAttribute('opacity', level);
   };
 }
-el('rect', {x: 0, y: 0, width: 24, height: 30, fill: '#1d3530'});
-label(1, 1.45, 'SOUTH PHILADELPHIA SURFACE LINES', 0.8, 'start', '#eadfc2', 700).setAttribute('letter-spacing', 0.07);
-el('path', {d: 'M1 1.95H23', stroke: '#c9a24a', 'stroke-width': 0.02});
+el('rect', {x: 0, y: 0, width: 24, height: 36, fill: '#1d3530'});
+label(1, 1.95, 'SOUTH PHILADELPHIA SURFACE LINES', 0.8, 'start', '#eadfc2', 700).setAttribute('letter-spacing', 0.07);
+el('path', {d: 'M1 2.45H23', stroke: '#c9a24a', 'stroke-width': 0.02});
 COLS.forEach(function (n, i) { label(gx(i), gy(0) - 0.62, n, 0.28, 'middle'); });
 ROWS.forEach(function (n, j) { label(gx(0) - 0.62, gy(j) + 0.095, n, 0.28, 'end'); });
 var grid = el('path', {d: COLS.map(function (n, i) { return 'M' + gx(i) + ' ' + gy(0) + 'V' + gy(11); }).join('') +
@@ -214,7 +214,7 @@ STEPS.forEach(function (s, k) { label(10.6 + 1.6 * k, CY - 0.47, s, 0.42, 'middl
 var DIRNAME = {N: 'NORTH', S: 'SOUTH', E: 'EAST', W: 'WEST'};
 var rowName = CONFIG.countdown.map(function (row) { return row.route + ' ' + DIRNAME[row.legs[0].dir] + '  ·  ' + row.stop.replace(/ (St|Av)\b/g, '').toUpperCase(); });
 var setCount = CONFIG.countdown.map(function (row, r) {
-  var y = CY + 0.85 * r;
+  var y = CY + 1.25 * r;
   el('rect', {x: 1, y: y - 0.27, width: 7.5, height: 0.54, fill: '#efe5cc', stroke: '#c9a24a', 'stroke-width': 0.03});
   label(1.2, y + 0.1, rowName[r], 0.24, 'start', '#2b2a26', 700);
   return STEPS.map(function (s, k) { return lamp(10.6 + 1.6 * k, y); });
