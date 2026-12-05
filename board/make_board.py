@@ -54,6 +54,11 @@ X0, Y0 = 2.75, 3.3               # Broad & Washington
 HOLE = 12 / 25.4                 # 12 mm lamp hole
 COLS = ["BROAD", "13TH", "12TH", "11TH", "10TH", "9TH", "8TH", "7TH", "6TH", "5TH", "4TH", "3RD", "2ND", "FRONT"]
 ROWS = ["WASHINGTON", "ELLSWORTH", "FEDERAL", "WHARTON", "REED", "DICKINSON", "TASKER", "MORRIS", "MOORE", "MIFFLIN", "McKEAN", "SNYDER"]
+# Extra streets drawn north of Washington and south of Snyder in the tall map. RN / RS = how many are in use.
+NORTH = ["FITZWATER", "CATHARINE", "CHRISTIAN", "CARPENTER"]
+SOUTH = ["JACKSON", "WOLF", "RITNER", "PORTER"]
+RN = RS = 0
+def row_name(j): return NORTH[len(NORTH) + j] if j < 0 else ROWS[j] if j < 12 else SOUTH[j - 12]
 HOME = (9, 7)                    # 5th & Morris
 KEY_W, COUNT_W, LABEL_H = 3.0, 7.5, 0.54   # label slot sizes, inches
 
@@ -105,9 +110,19 @@ COUNT_STEPS = ["20+", "20", "15", "10", "6", "4", "2", "DUE"]
 LAYOUT = "routes"
 MAX_HOP = 3.0   # assumed usable wire length between neighbouring pixels on the LED string, inches
 
+def routes():
+    """ROUTES, with every line that runs off the top or bottom edge carried on through the extra streets."""
+    if not (RN or RS): return ROUTES
+    fix = lambda r: r - RN if r == -0.3 else r + RS - 0.2 if r == 11.5 else r
+    return {k: (col, off, name, [[(a, fix(b)) for a, b in p] for p in paths]) for k, (col, off, name, paths) in ROUTES.items()}
+# Extra number discs and one-way arrows for the tall map.
+BULLETS_TALL = {"4": [(0, -2.5), (0, 13.5)], "45": [(2, -2.5), (3, 13.5)], "47": [(6, -2.5), (7, 13.5)], "57": [(10, -2.5), (11, -2.5), (10, 13.5), (12, 13.5)]}
+ARROWS_TALL = [("57", 10, -1.5, 90), ("57", 11, -1.5, 270), ("57", 10, 12.5, 90), ("57", 12, 12.5, 270),
+               ("45", 2, -1.5, 90), ("45", 3, -1.5, 270), ("47", 6, -1.5, 90), ("47", 7, -1.5, 270)]
+
 def on_route(col, row):
     """True if a route line passes through this street position."""
-    for _, _, _, paths in ROUTES.values():
+    for _, _, _, paths in routes().values():
         for path in paths:
             for (c0, r0), (c1, r1) in zip(path, path[1:]):
                 vc, vr = c1 - c0, r1 - r0
@@ -255,34 +270,37 @@ def board(filename, with_routes):
     sw = 0.03 if plain else 0.02
     streets = T.get("streets", True)   # False: no street lines, only lamps, names and route tape
     if streets:
-        for i in range(14): line([(gx(i), gy(0)), (gx(i), gy(11))], T["line"], sw, T["line_a"])
-        for j in range(12): line([(gx(0), gy(j)), (gx(13), gy(j))], T["line"], sw, T["line_a"])
-        line([(gx(a), gy(b)) for a, b in MOYAMENSING], T["line"], sw, T["line_a"])
-        line([(gx(a), gy(b)) for a, b in PASSYUNK], T["line"], sw, T["line_a"])
+        for i in range(14): line([(gx(i), gy(-RN)), (gx(i), gy(11 + RS))], T["line"], sw, T["line_a"])
+        for j in range(-RN, 12 + RS): line([(gx(0), gy(j)), (gx(13), gy(j))], T["line"], sw, T["line_a"])
+        moy = MOYAMENSING + ([(10 - 1.54 * RS, 11 + RS)] if RS else [])
+        pas = [(6.5 + 6.5 / 11 * RN, -RN), (0, 11)]
+        line([(gx(a), gy(b)) for a, b in moy], T["line"], sw, T["line_a"])
+        line([(gx(a), gy(b)) for a, b in pas], T["line"], sw, T["line_a"])
         line([(gx(13.5), gy(6)), (gx(13.5), gy(11))], T["line"], sw, T["line_a"])
-    for i, n in enumerate(COLS): text(gx(i), gy(0) - 0.62, n, 20, align="c", space=1, alpha=0.95)
-    for j, n in enumerate(ROWS): text(gx(0) - 0.62, gy(j) + 0.095, n, 20, align="r", space=1, alpha=0.95)
+    for i, n in enumerate(COLS): text(gx(i), gy(-RN) - 0.62, n, 20, align="c", space=1, alpha=0.95)
+    for j in range(-RN, 12 + RS): text(gx(0) - 0.62, gy(j) + 0.095, row_name(j), 20, align="r", space=1, alpha=0.95)
     ang = math.degrees(math.atan2(11 * PITCH, 6.5 * PITCH))
     if streets: text(gx(4.62) + 0.1, gy(3.18) + 0.1, "PASSYUNK AVE", 13, "med", space=2, rot=ang, align="c", alpha=0.95)
     text(gx(11.3) + 0.14, gy(1.5), "MOYAMENSING AVE", 13, "med", space=2, rot=math.degrees(math.atan2(3, 0.5)), align="c", alpha=0.95)
     text(gx(13.5) + 0.2, gy(8.5), "WATER ST", 13, "med", space=2, rot=90, align="c", alpha=0.95)
 
     if with_routes:
-        for rid, (col, off, _, paths) in ROUTES.items():
+        for rid, (col, off, _, paths) in routes().items():
             for p in paths:
                 pts = [(gx(a), gy(b)) for a, b in p]
                 if T["casing"]: line(pts, T["casing"], 0.1, 1.0, off)
                 line(pts, col, 0.07, 1.0, off)
-        for rid, cc, rr, deg in ARROWS:
+        tall = bool(RN or RS)
+        for rid, cc, rr, deg in ARROWS + (ARROWS_TALL if tall else []):
             arrow(gx(cc) + ROUTES[rid][1], gy(rr) + ROUTES[rid][1], deg, ROUTES[rid][0])
-        for rid, pts in BULLETS.items():
+        for rid, pts in {k: v + (BULLETS_TALL.get(k, []) if tall else []) for k, v in BULLETS.items()}.items():
             for cc, rr in pts: bullet(gx(cc) + ROUTES[rid][1], gy(rr) + ROUTES[rid][1], rid, ROUTES[rid][0])
 
     # street lamps: one per corner, plus four mid-block on Moyamensing
-    for j in range(12):
+    for j in range(-RN, 12 + RS):
         for i in range(14):
             if LAYOUT == "corners" or on_route(i, j):
-                hole(gx(i), gy(j), {"role": "street", "col": i, "row": j, "name": f"{COLS[i]} & {ROWS[j]}"})
+                hole(gx(i), gy(j), {"role": "street", "col": i, "row": j, "name": f"{COLS[i]} & {row_name(j)}"})
     for j in (6, 7, 8, 9):
         hole(gx(10.5), gy(j), {"role": "street", "col": 10.5, "row": j, "name": f"MOYAMENSING & {ROWS[j]}"})
     circle(gx(HOME[0]), gy(HOME[1]), 0.86, stroke=T["home"], width=0.05)
@@ -290,6 +308,16 @@ def board(filename, with_routes):
 
     if BOTTOM == "converge":
         converge_table(hole, with_routes)
+    elif BOTTOM == "legend":
+        # No arrivals table: a printed key of the eight routes, each with one lamp that lights when the route is on detour.
+        ly = gy(11 + RS) + 1.1
+        text(23.0, ly - 0.42, "LAMP LIT  =  ROUTE ON DETOUR", 11, "semi", align="r", space=1.5, alpha=0.9)
+        for n, rid in enumerate(KEY_ORDER):
+            x = 1.1 + 5.5 * (n % 4); y = ly + 0.18 + 0.95 * (n // 4)
+            hole(x + 0.3, y, {"role": "detour", "slot": n, "route": rid}, T["accent"], 0.02, 1.0)
+            if with_routes:
+                bullet(x + 1.0, y, rid, ROUTES[rid][0])
+                text(x + 1.35, y + 0.08, ROUTES[rid][2], 15, "semi", space=0.8)
     else:
         # route key: eight slots, each with a colour lamp and a detour lamp
         ky = D["ky"]
@@ -386,10 +414,10 @@ def wiring_order(lamps):
         if i: hidden += [i] * (math.ceil(dist(chain[i - 1], l) / MAX_HOP - 1e-6) - 1)
     return chain, hidden
 
-def build(layout, themes, lamps_file, height=30, bottom="table"):
-    global T, LAYOUT, D, H_IN, Y0, BOTTOM
-    LAYOUT = layout; BOTTOM = bottom
-    D = DIMS[height]; H_IN = D["h"]; Y0 = D["y0"]
+def build(layout, themes, lamps_file, height=30, bottom="table", north=0, south=0):
+    global T, LAYOUT, D, H_IN, Y0, BOTTOM, RN, RS
+    LAYOUT = layout; BOTTOM = bottom; RN = north; RS = south
+    D = DIMS[height]; H_IN = D["h"]; Y0 = D["y0"] + (PITCH * north - 0.2 if north else 0)
     for name, sub in themes:
         T = THEMES[name]
         out = os.path.join(HERE, sub); os.makedirs(out, exist_ok=True)
@@ -413,3 +441,5 @@ build("routes", [(name, theme["dir"]) for name, theme in THEMES.items()], "lamps
 # Proposed: the arrivals table, with every route and both directions counting in towards DUE.
 build("routes", [("classic", "variants/converge"), ("classic-no-streets", "variants/converge/no-streets")],
       "variants/converge/lamps.json", height=36, bottom="converge")
+# Proposed: no arrivals table. The map runs from Fitzwater to Porter and the routes, colours and names are printed.
+build("routes", [("classic", "variants/tall")], "variants/tall/lamps.json", height=36, bottom="legend", north=4, south=4)
