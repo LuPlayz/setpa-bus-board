@@ -124,7 +124,7 @@ ROUTES_TALL = {
     "63": ("#ff8fc0", 0.07, "OVERBROOK TO FOOD CENTER",       [[(-0.3, 17), (13.8, 17)]]),
     "64": ROUTES["64"], "79": ROUTES["79"],
 }
-KEY_TALL = ["29", "45", "47", "57"]          # the routes shown on the tall map; the others above are kept for later
+KEY_TALL = ["4", "7", "29", "40", "45", "47", "57", "63", "64", "79"]   # the routes shown on the tall map; cut this list to show fewer
 ROUTES_TALL = {k: ROUTES_TALL[k] for k in KEY_TALL}
 def routes(): return ROUTES_TALL if (RN or RS) else ROUTES
 # Extra number discs and one-way arrows for the tall map.
@@ -327,11 +327,12 @@ def board(filename, with_routes):
         ly = gy(11 + RS) + 1.0
         text(23.0, ly - 0.4, "LAMP LIT  =  ROUTE ON DETOUR", 11, "semi", align="r", space=1.5, alpha=0.9)
         for n, rid in enumerate(KEY_TALL):
-            x = 1.0 + 5.6 * (n % 4); y = ly + 0.45 + 0.85 * (n // 4)
+            nc = 4 if len(KEY_TALL) <= 4 else 5
+            x = 1.0 + (5.6 if nc == 4 else 4.45) * (n % nc); y = ly + (0.45 if nc == 4 else 0.12) + 0.85 * (n // nc)
             hole(x + 0.3, y, {"role": "detour", "slot": n, "route": rid}, T["accent"], 0.02, 1.0)
             if with_routes:
                 bullet(x + 0.95, y, rid, ROUTES_TALL[rid][0])
-                text(x + 1.3, y + 0.08, ROUTES_TALL[rid][2], 15, "semi", space=0.8)
+                text(x + 1.3, y + 0.08, ROUTES_TALL[rid][2], 15 if nc == 4 else 12.5, "semi", space=0.8 if nc == 4 else 0.5)
     else:
         # route key: eight slots, each with a colour lamp and a detour lamp
         ky = D["ky"]
