@@ -55,8 +55,9 @@ HOLE = 12 / 25.4                 # 12 mm lamp hole
 COLS = ["BROAD", "13TH", "12TH", "11TH", "10TH", "9TH", "8TH", "7TH", "6TH", "5TH", "4TH", "3RD", "2ND", "FRONT"]
 ROWS = ["WASHINGTON", "ELLSWORTH", "FEDERAL", "WHARTON", "REED", "DICKINSON", "TASKER", "MORRIS", "MOORE", "MIFFLIN", "McKEAN", "SNYDER"]
 # Extra streets drawn north of Washington and south of Snyder in the tall map. RN / RS = how many are in use.
-NORTH = ["FITZWATER", "CATHARINE", "CHRISTIAN", "CARPENTER"]
-SOUTH = ["JACKSON", "WOLF", "RITNER", "PORTER"]
+NORTH = ["SOUTH ST", "BAINBRIDGE", "FITZWATER", "CATHARINE", "CHRISTIAN", "CARPENTER"]
+SOUTH = ["JACKSON", "WOLF", "RITNER", "PORTER", "SHUNK", "OREGON"]
+PITCH_Y = 1.5   # inches between rows; the tall map squeezes this to fit South St to Oregon Ave
 RN = RS = 0
 def row_name(j): return NORTH[len(NORTH) + j] if j < 0 else ROWS[j] if j < 12 else SOUTH[j - 12]
 HOME = (9, 7)                    # 5th & Morris
@@ -110,15 +111,26 @@ COUNT_STEPS = ["20+", "20", "15", "10", "6", "4", "2", "DUE"]
 LAYOUT = "routes"
 MAX_HOP = 3.0   # assumed usable wire length between neighbouring pixels on the LED string, inches
 
-def routes():
-    """ROUTES, with every line that runs off the top or bottom edge carried on through the extra streets."""
-    if not (RN or RS): return ROUTES
-    fix = lambda r: r - RN if r == -0.3 else r + RS - 0.2 if r == 11.5 else r
-    return {k: (col, off, name, [[(a, fix(b)) for a, b in p] for p in paths]) for k, (col, off, name, paths) in ROUTES.items()}
+# The tall map, South St to Oregon Ave. Rows count from Washington = 0, so South St is -6 and Oregon is 17.
+ROUTES_TALL = {
+    "4":  ("#ff9a2e", 0.0,  "BROAD-PATTISON TO FERN ROCK",    [[(0, -6.3), (0, 17.3)]]),
+    "7":  ("#f4f1ea", -0.14, "PIER 70 TO 33RD-DAUPHIN",       [[(13.8, 11), (13, 11), (13, 4), (13.5, 4)], [(13.5, 6), (13.5, 11)], [(-0.3, 17), (13.8, 17)]]),
+    "29": ROUTES["29"][:2] + ("PIER 70 TO 33RD-DICKINSON", ROUTES["29"][3]),
+    "40": ("#a98bff", 0.0,  "CONSHOHOCKEN TO 2ND-LOMBARD", [[(-0.3, -6), (12, -6), (12, -6.3)]]),
+    "45": ("#45d6d6", 0.0,  "BROAD-OREGON TO 12TH-VINE",      [[(2, -6.3), (2, 17), (3, 17)], [(3, 17), (3, 6), (4, 4), (3, 4), (3, -6.3)]]),
+    "47": ("#ffd23c", 0.0,  "WHITMAN PLAZA TO 5TH-GODFREY",   [[(6, -6.3), (6, 17), (9, 17), (9, 17.3)], [(9, 17), (7, 17), (7, -6.3)]]),
+    "57": ("#4da3ff", -0.07, "WHITMAN PLAZA TO FERN ROCK",    [[(10, -6.3), (10, 0), (11.5, 0), (11, 3), (11, 5), (10.5, 6), (10.5, 9), (10, 10), (10, 17.3)],
+                                                               [(10, 17), (12, 17), (12, 11), (10, 11), (10, 10)], [(11, 5), (11, -6.3)]]),
+    "63": ("#ff8fc0", 0.07, "OVERBROOK TO FOOD CENTER",       [[(-0.3, 17), (13.8, 17)]]),
+    "64": ROUTES["64"], "79": ROUTES["79"],
+}
+KEY_TALL = ["4", "7", "29", "40", "45", "47", "57", "63", "64", "79"]
+def routes(): return ROUTES_TALL if (RN or RS) else ROUTES
 # Extra number discs and one-way arrows for the tall map.
-BULLETS_TALL = {"4": [(0, -2.5), (0, 13.5)], "45": [(2, -2.5), (3, 13.5)], "47": [(6, -2.5), (7, 13.5)], "57": [(10, -2.5), (11, -2.5), (10, 13.5), (12, 13.5)]}
+BULLETS_TALL = {"4": [(0, -3.5), (0, 14.5)], "45": [(2, -3.5), (3, 14.5)], "47": [(6, -3.5), (7, 14.5)], "57": [(10, -3.5), (11, -3.5), (10, 14.5), (12, 14.5)],
+                "40": [(4.5, -6), (8.5, -6)], "63": [(4.5, 17), (11.5, 17)], "7": [(1.5, 17)]}
 ARROWS_TALL = [("57", 10, -1.5, 90), ("57", 11, -1.5, 270), ("57", 10, 12.5, 90), ("57", 12, 12.5, 270),
-               ("45", 2, -1.5, 90), ("45", 3, -1.5, 270), ("47", 6, -1.5, 90), ("47", 7, -1.5, 270)]
+               ("45", 2, -1.5, 90), ("45", 3, -1.5, 270), ("47", 6, -1.5, 90), ("47", 7, -1.5, 270), ("40", 5.5, -6, 0)]
 
 def on_route(col, row):
     """True if a route line passes through this street position."""
@@ -132,7 +144,7 @@ def on_route(col, row):
     return False
 
 def gx(col): return X0 + PITCH * col
-def gy(row): return Y0 + PITCH * row
+def gy(row): return Y0 + PITCH_Y * row
 
 c = None      # current canvas
 PAGE_H = H_IN # current page height, inches
@@ -273,6 +285,7 @@ def board(filename, with_routes):
         for i in range(14): line([(gx(i), gy(-RN)), (gx(i), gy(11 + RS))], T["line"], sw, T["line_a"])
         for j in range(-RN, 12 + RS): line([(gx(0), gy(j)), (gx(13), gy(j))], T["line"], sw, T["line_a"])
         moy = MOYAMENSING + ([(10 - 1.54 * RS, 11 + RS)] if RS else [])
+        if RS: line([(gx(13), gy(-RN)), (gx(13), gy(11 + RS))], T["line"], sw, T["line_a"])
         pas = [(6.5 + 6.5 / 11 * RN, -RN), (0, 11)]
         line([(gx(a), gy(b)) for a, b in moy], T["line"], sw, T["line_a"])
         line([(gx(a), gy(b)) for a, b in pas], T["line"], sw, T["line_a"])
@@ -292,9 +305,9 @@ def board(filename, with_routes):
                 line(pts, col, 0.07, 1.0, off)
         tall = bool(RN or RS)
         for rid, cc, rr, deg in ARROWS + (ARROWS_TALL if tall else []):
-            arrow(gx(cc) + ROUTES[rid][1], gy(rr) + ROUTES[rid][1], deg, ROUTES[rid][0])
-        for rid, pts in {k: v + (BULLETS_TALL.get(k, []) if tall else []) for k, v in BULLETS.items()}.items():
-            for cc, rr in pts: bullet(gx(cc) + ROUTES[rid][1], gy(rr) + ROUTES[rid][1], rid, ROUTES[rid][0])
+            arrow(gx(cc) + routes()[rid][1], gy(rr) + routes()[rid][1], deg, routes()[rid][0])
+        for rid, pts in {k: BULLETS.get(k, []) + (BULLETS_TALL.get(k, []) if tall else []) for k in routes()}.items():
+            for cc, rr in pts: bullet(gx(cc) + routes()[rid][1], gy(rr) + routes()[rid][1], rid, routes()[rid][0])
 
     # street lamps: one per corner, plus four mid-block on Moyamensing
     for j in range(-RN, 12 + RS):
@@ -310,14 +323,14 @@ def board(filename, with_routes):
         converge_table(hole, with_routes)
     elif BOTTOM == "legend":
         # No arrivals table: a printed key of the eight routes, each with one lamp that lights when the route is on detour.
-        ly = gy(11 + RS) + 1.1
-        text(23.0, ly - 0.42, "LAMP LIT  =  ROUTE ON DETOUR", 11, "semi", align="r", space=1.5, alpha=0.9)
-        for n, rid in enumerate(KEY_ORDER):
-            x = 1.1 + 5.5 * (n % 4); y = ly + 0.18 + 0.95 * (n // 4)
+        ly = gy(11 + RS) + 1.0
+        text(23.0, ly - 0.4, "LAMP LIT  =  ROUTE ON DETOUR", 11, "semi", align="r", space=1.5, alpha=0.9)
+        for n, rid in enumerate(KEY_TALL):
+            x = 1.0 + 4.45 * (n % 5); y = ly + 0.12 + 0.85 * (n // 5)
             hole(x + 0.3, y, {"role": "detour", "slot": n, "route": rid}, T["accent"], 0.02, 1.0)
             if with_routes:
-                bullet(x + 1.0, y, rid, ROUTES[rid][0])
-                text(x + 1.35, y + 0.08, ROUTES[rid][2], 15, "semi", space=0.8)
+                bullet(x + 0.95, y, rid, ROUTES_TALL[rid][0])
+                text(x + 1.28, y + 0.07, ROUTES_TALL[rid][2], 12.5, "semi", space=0.5)
     else:
         # route key: eight slots, each with a colour lamp and a detour lamp
         ky = D["ky"]
@@ -414,10 +427,10 @@ def wiring_order(lamps):
         if i: hidden += [i] * (math.ceil(dist(chain[i - 1], l) / MAX_HOP - 1e-6) - 1)
     return chain, hidden
 
-def build(layout, themes, lamps_file, height=30, bottom="table", north=0, south=0):
-    global T, LAYOUT, D, H_IN, Y0, BOTTOM, RN, RS
-    LAYOUT = layout; BOTTOM = bottom; RN = north; RS = south
-    D = DIMS[height]; H_IN = D["h"]; Y0 = D["y0"] + (PITCH * north - 0.2 if north else 0)
+def build(layout, themes, lamps_file, height=30, bottom="table", north=0, south=0, pitch_y=PITCH):
+    global T, LAYOUT, D, H_IN, Y0, BOTTOM, RN, RS, PITCH_Y
+    LAYOUT = layout; BOTTOM = bottom; RN = north; RS = south; PITCH_Y = pitch_y
+    D = DIMS[height]; H_IN = D["h"]; Y0 = D["y0"] + (pitch_y * north - 0.2 if north else 0)
     for name, sub in themes:
         T = THEMES[name]
         out = os.path.join(HERE, sub); os.makedirs(out, exist_ok=True)
@@ -441,5 +454,5 @@ build("routes", [(name, theme["dir"]) for name, theme in THEMES.items()], "lamps
 # Proposed: the arrivals table, with every route and both directions counting in towards DUE.
 build("routes", [("classic", "variants/converge"), ("classic-no-streets", "variants/converge/no-streets")],
       "variants/converge/lamps.json", height=36, bottom="converge")
-# Proposed: no arrivals table. The map runs from Fitzwater to Porter and the routes, colours and names are printed.
-build("routes", [("classic", "variants/tall")], "variants/tall/lamps.json", height=36, bottom="legend", north=4, south=4)
+# Proposed: no arrivals table. The map runs from South St to Oregon Ave and the routes, colours and names are printed.
+build("routes", [("classic", "variants/tall")], "variants/tall/lamps.json", height=36, bottom="legend", north=6, south=6, pitch_y=1.25)
