@@ -124,7 +124,8 @@ ROUTES_TALL = {
     "63": ("#ff8fc0", 0.07, "OVERBROOK TO FOOD CENTER",       [[(-0.3, 17), (13.8, 17)]]),
     "64": ROUTES["64"], "79": ROUTES["79"],
 }
-KEY_TALL = ["4", "7", "29", "40", "45", "47", "57", "63", "64", "79"]
+KEY_TALL = ["29", "45", "47", "57"]          # the routes shown on the tall map; the others above are kept for later
+ROUTES_TALL = {k: ROUTES_TALL[k] for k in KEY_TALL}
 def routes(): return ROUTES_TALL if (RN or RS) else ROUTES
 # Extra number discs and one-way arrows for the tall map.
 BULLETS_TALL = {"4": [(0, -3.5), (0, 14.5)], "45": [(2, -3.5), (3, 14.5)], "47": [(6, -3.5), (7, 14.5)], "57": [(10, -3.5), (11, -3.5), (10, 14.5), (12, 14.5)],
@@ -304,7 +305,7 @@ def board(filename, with_routes):
                 if T["casing"]: line(pts, T["casing"], 0.1, 1.0, off)
                 line(pts, col, 0.07, 1.0, off)
         tall = bool(RN or RS)
-        for rid, cc, rr, deg in ARROWS + (ARROWS_TALL if tall else []):
+        for rid, cc, rr, deg in [a for a in ARROWS + (ARROWS_TALL if tall else []) if a[0] in routes()]:
             arrow(gx(cc) + routes()[rid][1], gy(rr) + routes()[rid][1], deg, routes()[rid][0])
         for rid, pts in {k: BULLETS.get(k, []) + (BULLETS_TALL.get(k, []) if tall else []) for k in routes()}.items():
             for cc, rr in pts: bullet(gx(cc) + routes()[rid][1], gy(rr) + routes()[rid][1], rid, routes()[rid][0])
@@ -326,11 +327,11 @@ def board(filename, with_routes):
         ly = gy(11 + RS) + 1.0
         text(23.0, ly - 0.4, "LAMP LIT  =  ROUTE ON DETOUR", 11, "semi", align="r", space=1.5, alpha=0.9)
         for n, rid in enumerate(KEY_TALL):
-            x = 1.0 + 4.45 * (n % 5); y = ly + 0.12 + 0.85 * (n // 5)
+            x = 1.0 + 5.6 * (n % 4); y = ly + 0.45 + 0.85 * (n // 4)
             hole(x + 0.3, y, {"role": "detour", "slot": n, "route": rid}, T["accent"], 0.02, 1.0)
             if with_routes:
                 bullet(x + 0.95, y, rid, ROUTES_TALL[rid][0])
-                text(x + 1.28, y + 0.07, ROUTES_TALL[rid][2], 12.5, "semi", space=0.5)
+                text(x + 1.3, y + 0.08, ROUTES_TALL[rid][2], 15, "semi", space=0.8)
     else:
         # route key: eight slots, each with a colour lamp and a detour lamp
         ky = D["ky"]
@@ -401,8 +402,8 @@ def wiring_order(lamps):
         path = snake([[l for l in street if l["row"] == j] for j in range(12)])
     else:
         # Shortest route found through the street lamps, from Front & Washington to Front & Snyder.
-        start = next(l for l in street if (l["col"], l["row"]) == (13, 0))
-        end = next(l for l in street if (l["col"], l["row"]) == (13, 11))
+        start = next((l for l in street if (l["col"], l["row"]) == (13, 0)), None) or min(street, key=lambda l: (l["y_in"], -l["x_in"]))
+        end = next((l for l in street if (l["col"], l["row"]) == (13, 11)), None) or max(street, key=lambda l: (l["y_in"], l["x_in"]))
         rest = [l for l in street if l is not start and l is not end]
         path = [start]
         while rest:
