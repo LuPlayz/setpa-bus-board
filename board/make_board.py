@@ -124,7 +124,7 @@ ROUTES_TALL = {
     "63": ("#ff8fc0", 0.07, "OVERBROOK TO FOOD CENTER",       [[(-0.3, 17), (13.8, 17)]]),
     "64": ROUTES["64"], "79": ROUTES["79"],
 }
-KEY_TALL = ["4", "7", "29", "40", "45", "47", "57", "64", "79"]   # the routes shown on the tall map; cut this list to show fewer
+KEY_TALL = ["4", "7", "29", "40", "45", "47", "57", "63", "64", "79"]   # the routes shown on the tall map; cut this list to show fewer
 ROUTES_TALL = {k: ROUTES_TALL[k] for k in KEY_TALL}
 def routes(): return ROUTES_TALL if (RN or RS) else ROUTES
 # Extra number discs and one-way arrows for the tall map.
