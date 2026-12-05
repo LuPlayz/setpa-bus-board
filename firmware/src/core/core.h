@@ -2,7 +2,6 @@
 //
 //   bus position (lon/lat)  ->  street grid position  ->  nearest lamp
 //   tracker: which lamp each bus is at, and the dim "tail" lamp it just left
-//   countdown: minutes until the next bus reaches a home stop, from SEPTA's scheduled running times
 //   detours: whether a SEPTA detour notice is about streets on the board
 #pragma once
 #include <cmath>
@@ -15,7 +14,7 @@
 
 namespace board {
 
-struct Pt { float c, r; };             // street grid: column (Broad=0..Front=13), row (Washington=0..Snyder=11)
+struct Pt { float c, r; };             // street grid: column (Broad=0..Front=13), row (South St=-6, Washington=0, Oregon=17)
 struct Color { uint8_t r, g, b; };
 
 inline Color scale(Color x, uint8_t level) {   // level 0..255
@@ -39,13 +38,25 @@ inline float washingtonRow(float c) {
   return k[3].r;
 }
 
-// Stretch the strip between Washington and Ellsworth so Washington lands on row 0.
+// Raw row of the i-th east-west street (0 = the board's top row) at a column.
+inline float streetRow(int i, float c) {
+  if (i == WASHINGTON_INDEX) return washingtonRow(c);
+  c = c < -1 ? -1 : c > 14 ? 14 : c;
+  return ROW_FIT[i].a + ROW_FIT[i].b * c;
+}
+
+// The board draws the streets evenly spaced; on the ground they are not. Find the two streets a
+// position lies between and place it the same share of the way between their rows on the board.
 inline Pt rectify(Pt p) {
-  const float ellsworth = 0.94f;
-  if (p.r >= ellsworth) return p;
-  float w = washingtonRow(p.c);
-  if (p.r <= w) return {p.c, p.r - w};
-  return {p.c, (p.r - w) / (ellsworth - w)};
+  float prev = streetRow(0, p.c);
+  if (p.r <= prev) return {p.c, FIRST_ROW + (p.r - prev)};
+  for (int i = 1; i < NUM_ROWS; i++) {
+    float next = streetRow(i, p.c);
+    if (next < prev + 0.05f) next = prev + 0.05f;
+    if (p.r <= next) return {p.c, FIRST_ROW + i - 1 + (p.r - prev) / (next - prev)};
+    prev = next;
+  }
+  return {p.c, FIRST_ROW + NUM_ROWS - 1 + (p.r - prev)};
 }
 
 // A zone pins buses of one route to a street where position alone is ambiguous
@@ -74,6 +85,8 @@ inline Pt busToGrid(double lon, double lat, const std::string& route, char dir, 
 // Index into STREET_LAMPS of the nearest lamp, or -1 if the point is off the board.
 inline int snapToLamp(Pt p) {
   if (p.c > 13.0f && p.c <= 13.75f) p.c = 13.0f;      // Water St, a block east of Front
+  // More than half a block beyond the map (Lombard St, Columbus Blvd, west of Broad): not shown.
+  if (p.c < -0.5f || p.c > 13.5f || p.r < FIRST_ROW - 0.5f || p.r > FIRST_ROW + NUM_ROWS - 0.5f) return -1;
   int best = -1; float bestD = SNAP_RADIUS * SNAP_RADIUS;
   for (int i = 0; i < NUM_STREET; i++) {
     float dc = p.c - STREET_LAMPS[i].col, dr = p.r - STREET_LAMPS[i].row;
@@ -88,9 +101,9 @@ inline int snapToLamp(Pt p) {
 struct Vehicle {
   std::string id;
   uint8_t slot;                  // route's key slot (index into the colour table)
-  char dir;                      // 'N','S','E','W' or 0
+  char dir;                      // SEPTA's label for the trip: 'N','S','E','W' or 0
   Pt pos;                        // grid position, after rectify and zones
-  double lon = 0, lat = 0;       // reported position, used by the countdown
+  char heading = 0;              // which way the bus is actually pointing, if known (63 is "southbound" along Oregon Ave)
 };
 
 class Tracker {
@@ -102,7 +115,7 @@ class Tracker {
       Seen& s = seen_[v.id];
       if (s.lamp != lamp) {
         if (s.lamp >= 0 && lamp >= 0 && near(s.lamp, lamp)) s.tail = s.lamp;   // the corner it just left
-        else s.tail = lamp >= 0 ? lampBehind(lamp, v.dir) : -1;               // first sighting: infer from heading
+        else s.tail = lamp >= 0 ? lampBehind(lamp, v.heading ? v.heading : v.dir) : -1;               // first sighting: infer from heading
         s.lamp = lamp;
       }
       s.slot = slot; s.lastMs = nowMs;
@@ -164,77 +177,20 @@ class Tracker {
   }
 };
 
-// ---------- countdown ----------
-
-// A stop a bus passes on its way to the home stop, and SEPTA's scheduled minutes from there to the home stop.
-struct TimedPt { double lon, lat; float minutes; };
-
-// One stretch of the approach. The first leg is the route in the direction that serves the stop. A second
-// leg, where there is one, is the opposite direction running to the terminus where the bus turns round; its
-// minutes are a minimum, since the wait at the terminus is not known.
-struct Leg { char dir; std::vector<TimedPt> pts; };   // pts ordered far to near
-
-struct CountRow {
-  std::string route;
-  std::vector<Leg> legs;
-};
-
-// Minutes from a position to the home stop along one leg, or -1 if the position is not on it (within 200 m).
-inline float minutesAlong(const Leg& leg, double lon, double lat) {
-  if (leg.pts.size() < 2) return -1;
-  const double kx = 111320.0 * std::cos(lat * 0.017453292519943295), ky = 110540.0;
-  double best = 200.0 * 200.0; float minutes = -1;
-  for (size_t i = 0; i + 1 < leg.pts.size(); i++) {
-    const TimedPt& a = leg.pts[i]; const TimedPt& b = leg.pts[i + 1];
-    double vx = (b.lon - a.lon) * kx, vy = (b.lat - a.lat) * ky;
-    double px = (lon - a.lon) * kx, py = (lat - a.lat) * ky;
-    double len2 = vx * vx + vy * vy;
-    double raw = len2 > 0 ? (px * vx + py * vy) / len2 : 0;
-    double t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
-    double dx = px - t * vx, dy = py - t * vy, d2 = dx * dx + dy * dy;
-    if (d2 >= best) continue;
-    best = d2;
-    bool pastEnd = i + 2 == leg.pts.size() && (raw - 1) * std::sqrt(len2) > 40.0;   // more than 40 m beyond the last stop
-    minutes = pastEnd ? -1 : a.minutes + float(t) * (b.minutes - a.minutes);
-  }
-  return minutes;
-}
-
-// Minutes until the next bus reaches the home stop, or -1 if no bus is on its way.
-inline float minutesToStop(const CountRow& row, const std::vector<Vehicle>& buses) {
-  float best = -1;
-  for (const Vehicle& v : buses)
-    for (const Leg& leg : row.legs) {
-      if (leg.dir != v.dir) continue;
-      float m = minutesAlong(leg, v.lon, v.lat);
-      if (m >= 0 && (best < 0 || m < best)) best = m;
-    }
-  return best;
-}
-
-// Which countdown lamp to light: 0..7 for 20+, 20, 15, 10, 6, 4, 2, DUE; -1 for none.
-inline int countdownStep(float minutes) {
-  static const float limit[] = {20, 15, 10, 6, 4, 2, 1};   // lamp 1 means "20 or less", lamp 7 "1 or less"
-  if (minutes < 0) return -1;
-  int step = 0;
-  for (int i = 0; i < 7; i++) if (minutes <= limit[i]) step = i + 1;
-  return step;
-}
-
 // ---------- detours ----------
 
 // True if a detour's location text names a corner on the board, e.g. "7th & Washington Ave".
 inline bool locationOnBoard(const char* text) {
   static const char* NS[] = {"BROAD", "13TH", "12TH", "11TH", "10TH", "9TH", "8TH", "7TH", "6TH", "5TH", "4TH", "3RD", "2ND", "FRONT", "MOYAMENSING", "WATER"};
-  static const char* EW[] = {"WASHINGTON", "ELLSWORTH", "FEDERAL", "WHARTON", "REED", "DICKINSON", "TASKER", "MORRIS", "MOORE", "MIFFLIN", "MCKEAN", "SNYDER"};
   if (!text) return false;
-  bool ns = false, ew = false, any = false; std::string tok;
+  bool ns = false, ew = false, any = false; std::string tok, prev;
   auto flush = [&]() {
     if (tok.empty()) return;
     for (const char* n : NS) if (tok == n) ns = true;
-    for (const char* n : EW) if (tok == n) ew = true;
+    for (int i = 1; i < NUM_ROWS; i++) if (tok == ROW_FIT[i].name) ew = true;
+    if (prev == "SOUTH" && (tok == "ST" || tok == "STREET")) ew = true;   // South St, not "South 10th St"
     if (tok == "PASSYUNK") any = true;
-    tok.clear();
+    prev = tok; tok.clear();
   };
   for (const char* p = text; ; p++) {
     char ch = *p;
@@ -255,6 +211,13 @@ inline bool isStopNotice(const char* message) {
   std::string m;
   for (const char* p = message; *p; p++) m += (*p >= 'A' && *p <= 'Z') ? char(*p + 32) : *p;
   return m.find("discontinu") != std::string::npos && m.find(" via ") == std::string::npos;
+}
+
+// Compass heading in degrees -> the street direction it is nearest. The grid is turned about 10 degrees clockwise.
+inline char headingLetter(float degrees) {
+  if (!(degrees >= 0 && degrees <= 360)) return 0;
+  int q = int(std::fmod(degrees - 10.0f + 45.0f + 360.0f, 360.0f) / 90.0f);
+  return "NESW"[q & 3];
 }
 
 inline char dirLetter(const char* s) {     // "NorthBound" -> 'N'

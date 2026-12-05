@@ -1,6 +1,6 @@
 // Bus lamp board: fetches live SEPTA bus positions over Wi-Fi and lights the
-// lamp at each bus's corner, a dim tail lamp behind it, the route key, detour
-// lamps and the countdown rows. All board logic lives in core/core.h.
+// lamp at each bus's corner, a dim tail lamp behind it, and a lamp in the printed
+// key for any route on detour. All board logic lives in core/core.h.
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -22,7 +22,6 @@
 #endif
 
 using board::NUM_LAMPS; using board::NUM_STREET; using board::NUM_SLOTS;
-using board::NUM_COUNT_ROWS; using board::NUM_COUNT_STEPS;
 
 static const int MAX_LEDS = 300;                 // lamps plus any unused pixels tucked behind the panel
 static const char* CONFIG_PATH = "/config.json";
@@ -30,11 +29,10 @@ static const board::Color AMBER = {255, 150, 30};
 
 struct Config {
   uint8_t brightness = 140, tailLevel = 28;
-  uint16_t fetchSeconds = 24;
+  uint16_t fetchSeconds = 30;
   String routeId[NUM_SLOTS];
   board::Color color[NUM_SLOTS] = {};
   std::vector<board::Zone> zones;
-  std::vector<board::CountRow> rows;
   std::vector<uint16_t> hiddenBefore;            // lamp numbers that have one unused pixel wired in before them
 };
 
@@ -64,13 +62,16 @@ static bool applyConfig(const String& json, String& error) {
   Config c;
   c.brightness = doc["brightness"] | 140;
   c.tailLevel = doc["tail_level"] | 28;
-  c.fetchSeconds = max(16, int(doc["fetch_seconds"] | 24));
-  int n = 0;
+  c.fetchSeconds = max(2 * NUM_SLOTS, int(doc["fetch_seconds"] | 30));   // at most one request to SEPTA every 2 seconds
+  // Each route's detour lamp sits beside its printed number in the key, so routes go by number, not by order.
+  for (int s = 0; s < NUM_SLOTS; s++) c.color[s] = {255, 255, 255};
   for (JsonObject r : doc["routes"].as<JsonArray>()) {
-    if (n >= NUM_SLOTS) break;
-    c.routeId[n] = String(r["id"] | "");
-    c.color[n] = parseColor(r["color"] | "ffffff");
-    n++;
+    const char* id = r["id"] | "";
+    int s = 0;
+    while (s < NUM_SLOTS && strcmp(board::SLOT_ROUTE[s], id)) s++;
+    if (s == NUM_SLOTS) { error = String("Route ") + id + " is not printed on this board."; return false; }
+    c.routeId[s] = id;
+    c.color[s] = parseColor(r["color"] | "ffffff");
   }
   for (JsonObject z : doc["zones"].as<JsonArray>()) {
     board::Zone zone;
@@ -81,19 +82,6 @@ static bool applyConfig(const String& json, String& error) {
     zone.toCol = z["to_col"].isNull() ? NAN : z["to_col"].as<float>();
     zone.toRow = z["to_row"].isNull() ? NAN : z["to_row"].as<float>();
     c.zones.push_back(zone);
-  }
-  for (JsonObject r : doc["countdown"].as<JsonArray>()) {
-    if ((int)c.rows.size() >= NUM_COUNT_ROWS) break;
-    board::CountRow row;
-    row.route = (const char*)(r["route"] | "");
-    for (JsonObject l : r["legs"].as<JsonArray>()) {
-      board::Leg leg;
-      leg.dir = board::dirLetter(l["dir"] | "");
-      for (JsonArray p : l["pts"].as<JsonArray>()) leg.pts.push_back({p[0] | 0.0, p[1] | 0.0, p[2] | 0.0f});
-      if (leg.pts.size() >= 2) row.legs.push_back(leg);
-    }
-    if (row.legs.empty()) { error = "Each countdown row needs at least one leg with two or more points."; return false; }
-    c.rows.push_back(row);
   }
   for (JsonVariant h : doc["hidden_before"].as<JsonArray>()) c.hiddenBefore.push_back(h.as<uint16_t>());
   if (NUM_LAMPS + (int)c.hiddenBefore.size() > MAX_LEDS) { error = "Too many hidden pixels."; return false; }
@@ -136,17 +124,12 @@ static bool httpGet(const String& url, String& body) {
   return true;
 }
 
-static int slotOf(const std::string& route) {
-  for (int s = 0; s < NUM_SLOTS; s++) if (route == cfg.routeId[s].c_str()) return s;
-  return -1;
-}
-
 static bool fetchBuses(int slot) {
   String body;
   if (!httpGet("https://www3.septa.org/api/TransitView/index.php?route=" + cfg.routeId[slot], body)) return false;
   JsonDocument filter;
   JsonObject f = filter["bus"][0].to<JsonObject>();
-  f["lat"] = true; f["lng"] = true; f["VehicleID"] = true; f["label"] = true; f["Direction"] = true;
+  f["lat"] = true; f["lng"] = true; f["VehicleID"] = true; f["label"] = true; f["Direction"] = true; f["heading"] = true;
   JsonDocument doc;
   if (deserializeJson(doc, body, DeserializationOption::Filter(filter))) { lastError = "could not read bus data"; return false; }
   std::string route = cfg.routeId[slot].c_str();
@@ -159,8 +142,8 @@ static bool fetchBuses(int slot) {
     v.id = route + ":" + id;
     v.slot = slot;
     v.dir = board::dirLetter(b["Direction"] | "");
+    if (!b["heading"].isNull()) v.heading = board::headingLetter(number(b["heading"]));
     v.pos = board::busToGrid(lon, lat, route, v.dir, cfg.zones);
-    v.lon = lon; v.lat = lat;
     list.push_back(v);
   }
   buses[slot] = list;
@@ -170,7 +153,8 @@ static bool fetchBuses(int slot) {
 
 static void fetchDetour(int slot) {
   String body;
-  if (!httpGet("https://www3.septa.org/api/BusDetours/index.php?route=" + cfg.routeId[slot], body)) return;
+  String before = lastError;                     // SEPTA's detour feed rejects some routes (63); that is not a fault worth reporting
+  if (!httpGet("https://www3.septa.org/api/BusDetours/index.php?route=" + cfg.routeId[slot], body)) { lastError = before; return; }
   JsonDocument doc;
   if (deserializeJson(doc, body)) return;
   bool any = false;
@@ -206,17 +190,8 @@ static void render() {
     board::Color street[NUM_STREET];
     tracker.render(cfg.color, 255, cfg.tailLevel, now, street);
     for (int i = 0; i < NUM_STREET; i++) setLamp(board::STREET_LAMPS[i].led, street[i]);
-    for (size_t r = 0; r < cfg.rows.size(); r++) {
-      int slot = slotOf(cfg.rows[r].route);
-      if (slot < 0) continue;
-      int step = board::countdownStep(board::minutesToStop(cfg.rows[r], buses[slot]));
-      if (step >= 0) setLamp(board::COUNT_LED[r][step], AMBER);
-    }
-  }
-  for (int s = 0; s < NUM_SLOTS; s++) {
-    if (!cfg.routeId[s].length()) continue;
-    setLamp(board::KEY_LED[s], board::scale(cfg.color[s], 110));
-    if (detour[s] && !stale) setLamp(board::DETOUR_LED[s], AMBER);
+    for (int s = 0; s < NUM_SLOTS; s++)          // key: a route's lamp is lit only while it is on detour
+      if (cfg.routeId[s].length() && detour[s]) setLamp(board::DETOUR_LED[s], AMBER);
   }
   FastLED.show();
 }

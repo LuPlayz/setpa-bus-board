@@ -15,8 +15,8 @@ static int lampAt(float col, float row) {
 }
 
 static const std::vector<Zone> ZONES = {
-  {"64", 0,   -1.0f, 13.4f, -1.0f, 1.5f, NAN, 0.0f},      // 64 runs on Washington, never Ellsworth
-  {"57", 'S',  9.5f, 11.8f, -1.0f, 1.3f, NAN, 0.0f},      // 57 south turns onto Washington
+  {"64", 0,   -1.0f, 13.4f, -0.6f, 1.5f, NAN, 0.0f},      // 64 runs on Washington, never Ellsworth
+  {"57", 'S',  9.5f, 11.8f, -0.45f, 1.3f, NAN, 0.0f},     // 57 south turns onto Washington
   {"57", 0,   10.2f, 11.2f,  5.5f, 9.5f, 10.5f, NAN},     // 57 on Moyamensing, between 4th and 3rd
 };
 
@@ -43,6 +43,26 @@ int main() {
     {"Front St & Snyder Av",        39.921746, -75.148426, "7",  'N', 13,   11},
     {"Water St & Morris St",        39.926311, -75.146307, "7",  'S', 13,    7},
     {"Passyunk Av & 10th St",       39.931609, -75.161220, "45", 'N',  4,    4},
+    // north of Washington
+    {"South St & 10th St",          39.942751, -75.158722, "40", 'E',  4,   -6},
+    {"South St & 4th St",           39.941570, -75.149293, "40", 'E', 10,   -6},
+    {"12th St & Bainbridge St",     39.942419, -75.162030, "45", 'S',  2,   -5},
+    {"4th St & Bainbridge St",      39.940892, -75.149425, "57", 'S', 10,   -5},
+    {"11th St & Fitzwater St",      39.941086, -75.160570, "45", 'N',  3,   -4},
+    {"8th St & Christian St",       39.938667, -75.156376, "47", 'S',  6,   -2},
+    {"3rd St & Christian St",       39.936419, -75.148616, "57", 'N', 11,   -2},
+    {"Broad St & Carpenter St",     39.938858, -75.166435, "4",  'N',  0,   -1},
+    // south of Snyder
+    {"11th St & Jackson St",        39.922362, -75.164678, "45", 'N',  3,   12},
+    {"4th St & Wolf St",            39.919902, -75.154063, "57", 'S', 10,   13},
+    {"7th St & Wolf St",            39.920359, -75.158665, "47", 'N',  7,   13},
+    {"Broad St & Ritner St",        39.920794, -75.170597, "4",  'S',  0,   14},
+    {"8th St & Porter St",          39.918230, -75.160869, "47", 'S',  6,   15},
+    {"2nd St & Porter St",          39.916807, -75.150924, "57", 'N', 12,   15},
+    {"12th St & Shunk St",          39.917771, -75.167457, "45", 'S',  2,   16},
+    {"Broad St & Oregon Av",        39.916387, -75.171274, "4",  'S',  0,   17},
+    {"Oregon Av & 5th St",          39.915035, -75.156573, "63", 'E',  9,   17},
+    {"Snyder Av & 2nd St",          39.921795, -75.150090, "57", 'N', 12,   11},
   };
   for (const Case& k : cases) {
     Pt p = busToGrid(k.lon, k.lat, k.route, k.dir, ZONES);
@@ -53,7 +73,11 @@ int main() {
 
   // Far outside the map: no lamp.
   CHECK(snapToLamp(busToGrid(-75.1652, 39.9526, "4", 'N', ZONES)) == -1, "City Hall should be off the board");
-  CHECK(snapToLamp(busToGrid(-75.1700, 39.9120, "4", 'S', ZONES)) == -1, "south of Snyder should be off the board");
+  CHECK(snapToLamp(busToGrid(-75.171990, 39.914354, "4", 'S', ZONES)) == -1, "Broad & Bigler, south of Oregon, should be off the board");
+  CHECK(snapToLamp(busToGrid(-75.165210, 39.944514, "4", 'N', ZONES)) == -1, "Broad & Lombard, north of South St, should be off the board");
+  CHECK(snapToLamp(busToGrid(-75.158258, 39.943821, "40", 'W', ZONES)) == -1, "route 40 westbound on Lombard should be off the board");
+  CHECK(snapToLamp(busToGrid(-75.150421, 39.942858, "40", 'W', ZONES)) == -1, "Lombard & 5th should be off the board");
+  CHECK(snapToLamp(busToGrid(-75.145074, 39.927513, "7", 'N', ZONES)) == -1, "Columbus Blvd should be off the board");
 
   // Tail lamp: the corner the bus just left; inferred from heading on first sight.
   {
@@ -86,35 +110,6 @@ int main() {
     CHECK(t.count() == 1, "bus2 still tracked");
   }
 
-  // Countdown: minutes come from scheduled times at the stops along the approach.
-  {
-    // Morris St eastbound, three real stops: 7th, 6th, 5th (home).
-    Leg east = {'E', {{-75.15722, 39.92771, 0.8f}, {-75.15566, 39.92751, 0.4f}, {-75.15409, 39.92730, 0.0f}}};
-    // A made-up outbound leg on Tasker heading west, worth at least 4 more minutes.
-    Leg west = {'W', {{-75.15358, 39.92860, 4.0f}, {-75.15202, 39.92841, 4.5f}, {-75.15057, 39.92821, 5.0f}}};
-    CountRow row = {"29", {east, west}};
-    auto bus = [](const char* id, char dir, double lon, double lat) { Vehicle v; v.id = id; v.slot = 2; v.dir = dir; v.pos = {0, 0}; v.lon = lon; v.lat = lat; return v; };
-
-    float m = minutesToStop(row, {bus("a", 'E', -75.15644, 39.92761)});
-    CHECK(std::fabs(m - 0.6f) < 0.05f, "halfway between 7th and 6th is about 0.6 min, got %.2f", m);
-    CHECK(minutesToStop(row, {bus("b", 'E', -75.1700, 39.9500)}) < 0, "a bus nowhere near the approach does not count");
-    CHECK(minutesToStop(row, {bus("c", 'W', -75.15644, 39.92761)}) < 0, "a westbound bus on Morris is not on the eastbound leg");
-    m = minutesToStop(row, {bus("d", 'W', -75.15202, 39.92841)});
-    CHECK(std::fabs(m - 4.5f) < 0.05f, "outbound bus counts with its minimum time, got %.2f", m);
-    m = minutesToStop(row, {bus("d", 'W', -75.15202, 39.92841), bus("a", 'E', -75.15566, 39.92751)});
-    CHECK(std::fabs(m - 0.4f) < 0.05f, "nearest bus wins, got %.2f", m);
-
-    CHECK(minutesToStop(row, {bus("e", 'E', -75.15250, 39.92710)}) < 0, "a bus a block past the stop does not count");
-    m = minutesToStop(row, {bus("f", 'E', -75.15395, 39.92728)});
-    CHECK(m >= 0 && m < 0.1f, "a bus pulling away from the stop is still DUE, got %.2f", m);
-
-    CHECK(countdownStep(-1) == -1, "no bus on its way: no lamp");
-    CHECK(countdownStep(44) == 0 && countdownStep(20.5f) == 0, "more than 20: the 20+ lamp");
-    CHECK(countdownStep(20) == 1 && countdownStep(16) == 1 && countdownStep(15) == 2, "20 / 15");
-    CHECK(countdownStep(10) == 3 && countdownStep(7) == 3 && countdownStep(6) == 4, "10 / 6");
-    CHECK(countdownStep(4) == 5 && countdownStep(2) == 6 && countdownStep(1) == 7 && countdownStep(0) == 7, "4 / 2 / DUE");
-  }
-
   // Detours: only ones that name a corner on the board, and not plain stop closures.
   {
     CHECK(locationOnBoard("7th & Washington Ave"), "7th & Washington is on the board");
@@ -122,6 +117,8 @@ int main() {
     CHECK(locationOnBoard("Moyamensing Av & Morris St"), "Moyamensing & Morris is on the board");
     CHECK(locationOnBoard("FRONT ST & SNYDER AV"), "capitals are fine");
     CHECK(!locationOnBoard("10th St & Duncannon Ave"), "one board street is not enough");
+    CHECK(locationOnBoard("South St & 4th St") && locationOnBoard("Broad & Oregon Av") && locationOnBoard("8th St & Christian"), "the new rows count");
+    CHECK(!locationOnBoard("South 10th St & Duncannon Ave"), "South as a direction is not South St");
     CHECK(!locationOnBoard("29th & Reed"), "29th is not 9th");
     CHECK(!locationOnBoard("Graysferry &  Washington"), "Grays Ferry & Washington is west of the board");
     CHECK(!locationOnBoard("Broad St & Washington Ln"), "Washington Lane is a different street");
@@ -130,6 +127,12 @@ int main() {
     CHECK(!isStopNotice("24/7 until 12-03-2026 NB via 7th Street R - Washington L  - 3rd L  - Lombard R - 7th"), "a reroute is a detour");
   }
 
+  CHECK(headingLetter(8.5f) == 'N' && headingLetter(99) == 'E' && headingLetter(192) == 'S' && headingLetter(279) == 'W' && headingLetter(355) == 'N', "headings");
+  {
+    Tracker t; Vehicle v{"b", 7, 'S', {5, 17}}; v.heading = 'W';      // route 63: labelled southbound, driving west on Oregon
+    t.update(7, {v}, 1000);
+    CHECK(t.tailOf("b") == lampAt(6, 17), "tail goes by the way the bus is pointing");
+  }
   CHECK(dirLetter("NorthBound") == 'N' && dirLetter("westbound") == 'W' && dirLetter("") == 0 && dirLetter(nullptr) == 0, "direction letters");
 
   std::printf(failures ? "\n%d check(s) failed\n" : "all checks passed\n", failures);

@@ -466,7 +466,7 @@ def build(layout, themes, lamps_file, height=30, bottom="table", north=0, south=
         out = os.path.join(HERE, sub); os.makedirs(out, exist_ok=True)
         board(os.path.join(out, f"bus-board-guide-24x{height}.pdf"), with_routes=True)
         lamps = board(os.path.join(out, f"bus-board-base-24x{height}.pdf"), with_routes=False)
-        magnet_sheet(os.path.join(out, "magnet-labels-letter.pdf"))
+        if bottom != "legend": magnet_sheet(os.path.join(out, "magnet-labels-letter.pdf"))   # the tall map has printed labels, no magnets
     lamps, hidden = wiring_order(lamps)
     json.dump({"sheet_in": [W_IN, H_IN], "hole_diameter_mm": 12, "layout": layout, "max_hop_in": MAX_HOP,
                "hidden_before": hidden, "lamps": lamps}, open(os.path.join(HERE, lamps_file), "w"), indent=1)
@@ -479,10 +479,11 @@ build("corners", [("classic-no-streets", "variants/every-corner")], "variants/ev
 # The 24 x 30 in sheet, kept in case the shorter size is wanted.
 build("routes", [("classic", "variants/24x30"), ("classic-no-streets", "variants/24x30/no-streets")],
       "variants/24x30/lamps.json", height=30)
-# The current design: 24 x 36 in, lamps only where routes run. lamps.json here is what the firmware uses.
-build("routes", [(name, theme["dir"]) for name, theme in THEMES.items()], "lamps.json", height=36)
-# Proposed: the arrivals table, with every route and both directions counting in towards DUE.
+# An earlier design: Washington to Snyder with a route key and six countdown rows. Kept for reference.
+build("routes", [("classic", "variants/table"), ("classic-no-streets", "variants/table/no-streets")], "variants/table/lamps.json", height=36)
+# An earlier proposal: the arrivals table, with every route and both directions counting in towards DUE.
 build("routes", [("classic", "variants/converge"), ("classic-no-streets", "variants/converge/no-streets")],
       "variants/converge/lamps.json", height=36, bottom="converge")
-# Proposed: no arrivals table. The map runs from South St to Oregon Ave and the routes, colours and names are printed.
-build("routes", [("classic", "variants/tall")], "variants/tall/lamps.json", height=36, bottom="legend", north=6, south=6, pitch_y=1.25)
+# The current design: no arrivals table. The map runs from South St to Oregon Ave and the routes, colours and
+# names are printed. lamps.json here is what the firmware uses.
+build("routes", [("classic", "")], "lamps.json", height=36, bottom="legend", north=6, south=6, pitch_y=1.25)

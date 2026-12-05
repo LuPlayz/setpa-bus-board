@@ -1,31 +1,31 @@
 # Bus board firmware
 
 Software for the ESP32 controller behind the lamp board. It joins your Wi-Fi,
-asks SEPTA where the buses are about every 24 seconds, and lights the lamps.
+asks SEPTA where the buses are about every 30 seconds, and lights the lamps.
+The board is the 24 × 36 in map from South St to Oregon Ave, Broad to Front,
+with ten printed routes: 4, 7, 29, 40, 45, 47, 57, 63, 64 and 79.
 
 ## What it does
 
 - **Bus lamps:** each bus lights the lamp at its nearest corner in its route's
   colour, with a dim "tail" lamp on the corner it just left. Two buses on one
   corner take turns.
-- **Route key:** one lamp per route, always on in that route's colour.
-- **Detour lamps:** amber when SEPTA reports a reroute that names a corner on
-  the board. Closed-stop notices and detours elsewhere on the route are ignored.
-- **Countdown rows:** one amber lamp per home stop, stepping 20+, 20, 15, 10,
-  6, 4, 2, DUE. The time is SEPTA's scheduled running time from wherever the
-  nearest approaching bus is now, including buses far outside the map. A bus
-  that still has to reach its terminus and turn round is shown with a minimum
-  time. No lamp means no bus is on its way.
+- **Detour lamps:** the printed key has one lamp per route. It lights amber
+  when SEPTA reports a reroute that names a corner on the board. Closed-stop
+  notices and detours elsewhere on the route are ignored. SEPTA's detour feed
+  does not currently answer for route 63, so that lamp stays off.
+- **Off the map:** buses more than half a block beyond the map edge (route 40
+  westbound on Lombard, routes 7 and 29 on Columbus Blvd) are not shown.
 - **No data:** if nothing has arrived for two minutes, the bus lamps go dark
   and the home lamp pulses amber.
 
 ## Status
 
 The board logic in `src/core/core.h` is tested on a computer against real SEPTA
-stop coordinates (`test/test_core.cpp`). The rest (`src/main.cpp`: Wi-Fi,
-fetching, the lamps, the settings page) has not been run on a board yet, and
-the SEPTA response formats are written from memory. Expect to adjust it on
-first power-up.
+stop coordinates (`test/test_core.cpp`) and can be run against live SEPTA data
+with `python3 firmware/tools/live_check.py`. The firmware compiles for the
+ESP32. The rest (`src/main.cpp`: Wi-Fi, fetching, the lamps, the settings
+page) has not been run on a board yet. Expect to adjust it on first power-up.
 
 ## Installing
 
@@ -47,27 +47,26 @@ first power-up.
 
 ## Wiring order
 
-The LED chain starts at the top-right corner (Front & Washington) and snakes
-down the map row by row, then through the two route-key rows, then the six
-countdown rows, ending at the bottom right. `board/lamps.json` (for the 24 × 36 in board) gives every
-lamp's position and its number in the chain (`led`).
+The LED chain starts on the right edge at Front & Washington, covers the top
+half of the map (South St to Washington), then the bottom half down to Oregon,
+comes back up the right side to Front & Snyder, and ends with the ten key lamps.
+The printed guide (`board/bus-board-guide-24x36.pdf`) numbers every hole, and
+`board/lamps.json` gives every lamp's position and its number in the chain
+(`led`). 221 lamps plus 16 unused pixels: 237 pixels, five strings of 50.
 
 If a gap between two lamps is longer than the wire between pixels, leave an
 unused pixel tucked behind the panel and list the lamp that follows it under
-`hidden_before` in the settings.
+`hidden_before` in the settings. The 16 gaps longer than 3 in are already listed.
 
-## Changing routes, colours and stops
+## Changing colours and settings
 
 Everything is on the settings page as one block of settings:
 
-- `routes`: the eight key slots, in order, each with a route number and colour.
-- `countdown`: the six rows. Each has a route and one or two `legs`: lists of
-  stops on the way to the home stop as longitude, latitude and scheduled
-  minutes away. Do not write these by hand; `tools/gen_config.py` builds them
-  from SEPTA's schedule data and prints a block to paste in.
+- `routes`: the ten printed routes, each with its colour. Remove a route to
+  stop showing it.
 - `zones`: corrections for streets that position alone cannot tell apart
   (Washington vs Ellsworth, Moyamensing vs 3rd and 4th).
-- `brightness`, `tail_level`, `fetch_seconds`.
+- `brightness`, `tail_level`, `fetch_seconds` (20 or more).
 
 ## Tests
 
@@ -75,4 +74,4 @@ Everything is on the settings page as one block of settings:
 
 After changing the board layout, regenerate the lamp table:
 
-    python3 board/make_board.py && python3 firmware/tools/gen_board_data.py
+    python3 board/make_board.py && python3 firmware/tools/gen_board_data.py && python3 firmware/tools/gen_config.py
