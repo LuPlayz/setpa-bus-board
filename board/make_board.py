@@ -114,7 +114,7 @@ MAX_HOP = 3.0   # assumed usable wire length between neighbouring pixels on the 
 # The tall map, South St to Oregon Ave. Rows count from Washington = 0, so South St is -6 and Oregon is 17.
 ROUTES_TALL = {
     "4":  ("#ff9a2e", 0.0,  "BROAD-PATTISON TO FERN ROCK",    [[(0, -6.3), (0, 17.3)]]),
-    "7":  ("#f4f1ea", -0.14, "PIER 70 TO 33RD-DAUPHIN",       [[(13.8, 11), (13, 11), (13, 4), (13.5, 4)], [(13.5, 6), (13.5, 11)], [(-0.3, 17), (13.8, 17)]]),
+    "7":  ("#f4f1ea", -0.14, "PIER 70 TO 33RD-DAUPHIN",       [[(13.8, 11), (13, 11), (13, 4), (13.5, 4)], [(-0.3, 17), (13.8, 17)]]),
     "29": ROUTES["29"][:2] + ("PIER 70 TO 33RD-DICKINSON", ROUTES["29"][3]),
     "40": ("#a98bff", 0.0,  "CONSHOHOCKEN TO 2ND-LOMBARD", [[(-0.3, -6), (12, -6), (12, -6.3)]]),
     "45": ("#45d6d6", 0.0,  "BROAD-OREGON TO 12TH-VINE",      [[(2, -6.3), (2, 17), (3, 17)], [(3, 17), (3, 6), (4, 4), (3, 4), (3, -6.3)]]),
@@ -124,7 +124,7 @@ ROUTES_TALL = {
     "63": ("#ff8fc0", 0.07, "OVERBROOK TO FOOD CENTER",       [[(-0.3, 17), (13.8, 17)]]),
     "64": ROUTES["64"], "79": ROUTES["79"],
 }
-KEY_TALL = ["4", "7", "29", "40", "45", "47", "57", "63", "64", "79"]   # the routes shown on the tall map; cut this list to show fewer
+KEY_TALL = ["4", "7", "29", "40", "45", "47", "57", "64", "79"]   # the routes shown on the tall map; cut this list to show fewer
 ROUTES_TALL = {k: ROUTES_TALL[k] for k in KEY_TALL}
 def routes(): return ROUTES_TALL if (RN or RS) else ROUTES
 # Extra number discs and one-way arrows for the tall map.
@@ -290,13 +290,13 @@ def board(filename, with_routes):
         pas = [(6.5 + 6.5 / 11 * RN, -RN), (0, 11)]
         line([(gx(a), gy(b)) for a, b in moy], T["line"], sw, T["line_a"])
         line([(gx(a), gy(b)) for a, b in pas], T["line"], sw, T["line_a"])
-        line([(gx(13.5), gy(6)), (gx(13.5), gy(11))], T["line"], sw, T["line_a"])
+        if not RS: line([(gx(13.5), gy(6)), (gx(13.5), gy(11))], T["line"], sw, T["line_a"])
     for i, n in enumerate(COLS): text(gx(i), gy(-RN) - 0.62, n, 20, align="c", space=1, alpha=0.95)
     for j in range(-RN, 12 + RS): text(gx(0) - 0.62, gy(j) + 0.095, row_name(j), 20, align="r", space=1, alpha=0.95)
     ang = math.degrees(math.atan2(11 * PITCH, 6.5 * PITCH))
     if streets: text(gx(4.62) + 0.1, gy(3.18) + 0.1, "PASSYUNK AVE", 13, "med", space=2, rot=ang, align="c", alpha=0.95)
     text(gx(11.3) + 0.14, gy(1.5), "MOYAMENSING AVE", 13, "med", space=2, rot=math.degrees(math.atan2(3, 0.5)), align="c", alpha=0.95)
-    text(gx(13.5) + 0.2, gy(8.5), "WATER ST", 13, "med", space=2, rot=90, align="c", alpha=0.95)
+    if not RS: text(gx(13.5) + 0.2, gy(8.5), "WATER ST", 13, "med", space=2, rot=90, align="c", alpha=0.95)
 
     if with_routes:
         for rid, (col, off, _, paths) in routes().items():
