@@ -114,14 +114,14 @@ MAX_HOP = 3.0   # assumed usable wire length between neighbouring pixels on the 
 # The tall map, South St to Oregon Ave. Rows count from Washington = 0, so South St is -6 and Oregon is 17.
 ROUTES_TALL = {
     "4":  ("#ff9a2e", 0.0,  "BROAD-PATTISON TO FERN ROCK",    [[(0, -6.3), (0, 17.3)]]),
-    "7":  ("#f4f1ea", -0.14, "PIER 70 TO 33RD-DAUPHIN",       [[(13.8, 11), (13, 11), (13, 4), (13.5, 4)], [(-0.3, 17), (13.8, 17)]]),
+    "7":  ("#f4f1ea", -0.14, "PIER 70 TO 33RD-DAUPHIN",       [[(13.5, 11), (13, 11), (13, 4), (13.5, 4)], [(-0.3, 17), (13.5, 17)]]),
     "29": ROUTES["29"][:2] + ("PIER 70 TO 33RD-DICKINSON", ROUTES["29"][3]),
     "40": ("#a98bff", 0.0,  "CONSHOHOCKEN TO 2ND-LOMBARD", [[(-0.3, -6), (12, -6), (12, -6.3)]]),
     "45": ("#45d6d6", 0.0,  "BROAD-OREGON TO 12TH-VINE",      [[(2, -6.3), (2, 17), (3, 17)], [(3, 17), (3, 6), (4, 4), (3, 4), (3, -6.3)]]),
     "47": ("#ffd23c", 0.0,  "WHITMAN PLAZA TO 5TH-GODFREY",   [[(6, -6.3), (6, 17), (9, 17), (9, 17.3)], [(9, 17), (7, 17), (7, -6.3)]]),
     "57": ("#4da3ff", -0.07, "WHITMAN PLAZA TO FERN ROCK",    [[(10, -6.3), (10, 0), (11.5, 0), (11, 3), (11, 5), (10.5, 6), (10.5, 9), (10, 10), (10, 17.3)],
                                                                [(10, 17), (12, 17), (12, 11), (10, 11), (10, 10)], [(11, 5), (11, -6.3)]]),
-    "63": ("#ff8fc0", 0.07, "OVERBROOK TO FOOD CENTER",       [[(-0.3, 17), (13.8, 17)]]),
+    "63": ("#ff8fc0", 0.07, "OVERBROOK TO FOOD CENTER",       [[(-0.3, 17), (13.5, 17)]]),
     "64": ROUTES["64"], "79": ROUTES["79"],
 }
 KEY_TALL = ["4", "7", "29", "40", "45", "47", "57", "63", "64", "79"]   # the routes shown on the tall map; cut this list to show fewer
