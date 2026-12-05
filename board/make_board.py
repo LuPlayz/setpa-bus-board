@@ -127,6 +127,31 @@ ROUTES_TALL = {
 KEY_TALL = ["4", "7", "29", "40", "45", "47", "57", "63", "64", "79"]   # the routes shown on the tall map; cut this list to show fewer
 ROUTES_TALL = {k: ROUTES_TALL[k] for k in KEY_TALL}
 def routes(): return ROUTES_TALL if (RN or RS) else ROUTES
+# Lanes for the tall map: where routes share a street each gets its own lane, so the lines sit side by side.
+# rows: sideways shift (in, + = south) on that east-west street; cols: shift (+ = east) on that north-south street.
+LANES = {"7": dict(rows={17: -0.1, 11: -0.05, 4: -0.05}, cols={13: -0.05}), "63": dict(rows={17: 0.1}), "64": dict(rows={0: 0.05, 4: 0.05}),
+         "57": dict(rows={0: -0.05, 11: -0.05}), "79": dict(rows={11: 0.05}), "29": dict(cols={13: 0.05})}
+def lane_at(rid, c, r):
+    """Lane shift (dx, dy) in inches for a disc or arrow sitting on a street at (col, row)."""
+    L = LANES.get(rid, {})
+    return (L.get("cols", {}).get(c, 0.0) if r != int(r) or c == int(c) and r not in L.get("rows", {}) else 0.0,
+            L.get("rows", {}).get(r, 0.0) if r == int(r) else 0.0)
+def lane_path(rid, path):
+    """The path in inches with each street segment moved into its lane and the corners kept square."""
+    L = LANES.get(rid, {}); segs = list(zip(path, path[1:]))
+    def shift(seg):
+        (c0, r0), (c1, r1) = seg
+        if r0 == r1: return (None, L.get("rows", {}).get(r0, 0.0))     # east-west: moves in y
+        if c0 == c1: return (L.get("cols", {}).get(c0, 0.0), None)     # north-south: moves in x
+        return (None, None)
+    out = []
+    for i, (c, r) in enumerate(path):
+        dx = dy = None
+        for seg in segs[max(i - 1, 0):i + 1]:
+            sx, sy = shift(seg)
+            dx = sx if sx is not None else dx; dy = sy if sy is not None else dy
+        out.append((gx(c) + (dx or 0.0), gy(r) + (dy or 0.0)))
+    return out
 # Extra number discs and one-way arrows for the tall map.
 BULLETS_TALL = {"4": [(0, -3.5), (0, 14.5)], "45": [(2, -3.5), (3, 14.5)], "47": [(6, -3.5), (7, 14.5)], "57": [(10, -3.5), (11, -3.5), (10, 14.5), (12, 14.5)],
                 "40": [(4.5, -6), (8.5, -6)], "63": [(4.5, 17), (11.5, 17)], "7": [(1.5, 17)]}
@@ -301,14 +326,17 @@ def board(filename, with_routes):
     if with_routes:
         for rid, (col, off, _, paths) in routes().items():
             for p in paths:
+                if RN or RS: line(lane_path(rid, p), col, 0.07); continue
                 pts = [(gx(a), gy(b)) for a, b in p]
                 if T["casing"]: line(pts, T["casing"], 0.1, 1.0, off)
                 line(pts, col, 0.07, 1.0, off)
         tall = bool(RN or RS)
+        spot = (lambda rid, c, r: (gx(c) + lane_at(rid, c, r)[0], gy(r) + lane_at(rid, c, r)[1])) if tall else \
+               (lambda rid, c, r: (gx(c) + ROUTES[rid][1], gy(r) + ROUTES[rid][1]))
         for rid, cc, rr, deg in [a for a in ARROWS + (ARROWS_TALL if tall else []) if a[0] in routes()]:
-            arrow(gx(cc) + routes()[rid][1], gy(rr) + routes()[rid][1], deg, routes()[rid][0])
+            arrow(*spot(rid, cc, rr), deg, routes()[rid][0])
         for rid, pts in {k: BULLETS.get(k, []) + (BULLETS_TALL.get(k, []) if tall else []) for k in routes()}.items():
-            for cc, rr in pts: bullet(gx(cc) + routes()[rid][1], gy(rr) + routes()[rid][1], rid, routes()[rid][0])
+            for cc, rr in pts: bullet(*spot(rid, cc, rr), rid, routes()[rid][0])
 
     # street lamps: one per corner, plus four mid-block on Moyamensing
     for j in range(-RN, 12 + RS):
