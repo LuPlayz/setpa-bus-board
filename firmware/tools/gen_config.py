@@ -11,8 +11,9 @@ import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 layout = json.load(open(os.path.join(HERE, "..", "..", "board", "lamps.json")))
 
-COLORS = {"4": "ff9a2e", "7": "f4f1ea", "29": "ff5a3c", "40": "a98bff", "45": "45d6d6",
-          "47": "ffd23c", "57": "4da3ff", "63": "ff8fc0", "64": "e06bd8", "79": "5fd06a"}
+# These match the printed route lines on the poster.
+COLORS = {"4": "ff8a00", "7": "ffffff", "29": "ff2d1a", "40": "9a3dff", "45": "00c8dc",
+          "47": "ffd500", "57": "1f7fff", "63": "ff5fa8", "64": "e81fd0", "79": "2fd14a"}
 # The routes printed in the board's key, in key order.
 ROUTES = [l["route"] for l in sorted((l for l in layout["lamps"] if l["role"] == "detour"), key=lambda l: l["slot"])]
 # A zone pins one route's buses to a street where position alone is ambiguous.

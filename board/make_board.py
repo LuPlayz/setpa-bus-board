@@ -125,7 +125,10 @@ ROUTES_TALL = {
     "64": ROUTES["64"], "79": ROUTES["79"],
 }
 KEY_TALL = ["4", "7", "29", "40", "45", "47", "57", "63", "64", "79"]   # the routes shown on the tall map; cut this list to show fewer
-ROUTES_TALL = {k: ROUTES_TALL[k] for k in KEY_TALL}
+# The printed poster's colours for this layout: fully saturated, because paler tints print washed out.
+VIVID = {"4": "#ff8a00", "7": "#ffffff", "29": "#ff2d1a", "40": "#9a3dff", "45": "#00c8dc",
+         "47": "#ffd500", "57": "#1f7fff", "63": "#ff5fa8", "64": "#e81fd0", "79": "#2fd14a"}
+ROUTES_TALL = {k: (VIVID[k],) + tuple(ROUTES_TALL[k][1:]) for k in KEY_TALL}
 def routes(): return ROUTES_TALL if (RN or RS) else ROUTES
 # Lanes for the tall map: where routes share a street each gets its own lane, so the lines sit side by side.
 # rows: sideways shift (in, + = south) on that east-west street; cols: shift (+ = east) on that north-south street.

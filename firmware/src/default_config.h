@@ -8,16 +8,16 @@ static const char DEFAULT_CONFIG[] = R"json({
   "fetch_seconds": 30,
   "hidden_before": [92, 124, 124, 191, 195, 211, 211, 211, 212, 213, 214, 215, 217, 218, 219, 220],
   "routes": [
-    {"id": "4", "color": "ff9a2e"},
-    {"id": "7", "color": "f4f1ea"},
-    {"id": "29", "color": "ff5a3c"},
-    {"id": "40", "color": "a98bff"},
-    {"id": "45", "color": "45d6d6"},
-    {"id": "47", "color": "ffd23c"},
-    {"id": "57", "color": "4da3ff"},
-    {"id": "63", "color": "ff8fc0"},
-    {"id": "64", "color": "e06bd8"},
-    {"id": "79", "color": "5fd06a"}
+    {"id": "4", "color": "ff8a00"},
+    {"id": "7", "color": "ffffff"},
+    {"id": "29", "color": "ff2d1a"},
+    {"id": "40", "color": "9a3dff"},
+    {"id": "45", "color": "00c8dc"},
+    {"id": "47", "color": "ffd500"},
+    {"id": "57", "color": "1f7fff"},
+    {"id": "63", "color": "ff5fa8"},
+    {"id": "64", "color": "e81fd0"},
+    {"id": "79", "color": "2fd14a"}
   ],
   "zones": [
     {"route": "64", "dir": "", "c0": -1, "c1": 13.4, "r0": -0.6, "r1": 1.5, "to_row": 0},
