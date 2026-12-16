@@ -68,6 +68,18 @@ Everything is on the settings page as one block of settings:
   (Washington vs Ellsworth, Moyamensing vs 3rd and 4th).
 - `brightness`, `tail_level`, `fetch_seconds` (20 or more).
 
+## Updates over Wi-Fi
+
+Once this software is on the board it keeps itself up to date. A minute after starting, and every six
+hours after that, it looks at `firmware/release/version.txt` in the project's GitHub repository and
+installs `firmware.bin` from the same folder if the number there is higher than its own. The home lamp
+shows blue while it installs, and the board restarts into the new build. **Check for new software now**
+on the settings page does the same on demand. Set `"auto_update": false` in the settings to turn the
+automatic check off.
+
+To publish a build: raise `FW_VERSION` in `src/version.h`, run `python3 firmware/tools/release.py`,
+then commit and push `firmware/release/`.
+
 ## Tests
 
     g++ -std=c++17 -I firmware/src/core firmware/test/test_core.cpp -o /tmp/test_core && /tmp/test_core

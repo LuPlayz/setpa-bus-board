@@ -8,6 +8,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
+#include <HTTPUpdate.h>
 #include <WebServer.h>
 #include <ESPmDNS.h>
 #include <LittleFS.h>
@@ -16,6 +17,7 @@
 #include <FastLED.h>
 #include "core/core.h"
 #include "default_config.h"
+#include "version.h"
 
 #ifndef LED_PIN
 #define LED_PIN 16
@@ -28,11 +30,14 @@ using board::NUM_LAMPS; using board::NUM_STREET; using board::NUM_SLOTS;
 
 static const int MAX_LEDS = 300;                 // lamps plus any unused pixels tucked behind the panel
 static const char* CONFIG_PATH = "/config.json";
-static const board::Color AMBER = {255, 150, 30};
+static const board::Color AMBER = {255, 100, 0};
+// New software is published here; see tools/release.py.
+static const char* UPDATE_BASE = "https://raw.githubusercontent.com/LuPlayz/setpa-bus-board/main/firmware/release/";
 
 struct Config {
   uint8_t brightness = 140, tailLevel = 28;
   uint16_t fetchSeconds = 30;
+  bool autoUpdate = true;                        // install new software from UPDATE_BASE by itself
   bool dimAhead = true;                          // dim lamp shows the corner ahead of each bus (true) or the one behind (false)
   String routeId[NUM_SLOTS];
   board::Color color[NUM_SLOTS] = {};
@@ -51,6 +56,9 @@ static uint32_t lastOkMs = 0, lastRenderMs = 0, testUntilMs = 0, tick = 0;
 static bool everOk = false;
 static String lastError = "";
 static uint32_t lastErrorMs = 0, okCount = 0, errCount = 0, errRun = 0, restarts = 0, cfgGen = 0, wifiDownSince = 0;
+static volatile bool updateCheckNow = false, updating = false;
+static uint32_t lastUpdateCheckMs = 0;
+static String updateNote = "not checked yet";
 static WebServer server(80);
 static WiFiClientSecure net;                     // one connection to SEPTA, kept open between requests; used only by the fetch task
 
@@ -76,6 +84,7 @@ static bool applyConfig(const String& json, String& error) {
   c.brightness = doc["brightness"] | 140;
   c.tailLevel = doc["tail_level"] | 28;
   c.fetchSeconds = max(2 * NUM_SLOTS, int(doc["fetch_seconds"] | 30));   // at most one request to SEPTA every 2 seconds
+  c.autoUpdate = doc["auto_update"] | true;
   c.dimAhead = strcmp(doc["dim_lamp"] | "ahead", "behind") != 0;
   // Each route's detour lamp sits beside its printed number in the key, so routes go by number, not by order.
   for (int s = 0; s < NUM_SLOTS; s++) c.color[s] = {255, 255, 255};
@@ -203,11 +212,47 @@ static void fetchDetour(int slot, const String& routeId, uint32_t gen) {
   if (gen == cfgGen) detour[slot] = any;
 }
 
+// Look for newer software and install it. Runs in the fetch task. On success the board restarts into the new build.
+static void checkForUpdate() {
+  auto note = [](const String& text) { Guard g; updateNote = text; lastOkMs = millis(); };   // also holds off the no-data restart
+  http.end(); net.stop();                        // free the SEPTA connection's memory for this
+  WiFiClientSecure gh;
+  gh.setInsecure();
+  gh.setHandshakeTimeout(10);
+  int latest = 0;
+  {
+    HTTPClient h;
+    h.setConnectTimeout(6000); h.setTimeout(8000);
+    if (!h.begin(gh, String(UPDATE_BASE) + "version.txt")) { note("could not reach the update site"); return; }
+    int code = h.GET();
+    if (code != 200) { note("could not check: " + (code < 0 ? HTTPClient::errorToString(code) : "HTTP " + String(code))); return; }
+    latest = h.getString().toInt();
+  }
+  gh.stop();
+  if (latest <= FW_VERSION) { note("up to date (checked " + String(millis() / 60000) + " min after start)"); return; }
+  note("installing version " + String(latest));
+  updating = true;
+  delay(400);                                    // let loop() show the update lamp and stop driving the LEDs
+  httpUpdate.rebootOnUpdate(true);
+  httpUpdate.update(gh, String(UPDATE_BASE) + "firmware.bin");
+  updating = false;                              // only reached if it failed
+  note("update to version " + String(latest) + " failed: " + httpUpdate.getLastErrorString());
+}
+
 // One route per turn, so all routes refresh once every fetch_seconds.
 static void fetchTask(void*) {
   uint32_t lastTurn = 0;
   for (;;) {
-    uint32_t interval, gen, turn; int slot = 0; String routeId; bool detours = false, due;
+    uint32_t interval, gen, turn; int slot = 0; String routeId; bool detours = false, due, check;
+    {
+      Guard g;                                   // a minute after starting, then every six hours, or when asked
+      uint32_t now = millis();
+      check = updateCheckNow || (cfg.autoUpdate && (lastUpdateCheckMs ? now - lastUpdateCheckMs > 21600000u : now > 60000u));
+    }
+    if (check && WiFi.status() == WL_CONNECTED) {
+      updateCheckNow = false; lastUpdateCheckMs = millis() | 1;
+      checkForUpdate();
+    }
     {
       Guard g;
       interval = cfg.fetchSeconds * 1000u / NUM_SLOTS;
@@ -246,7 +291,7 @@ static void render() {
   Guard g;
   bool stale = !everOk || now - lastOkMs > 120000u;
   if (stale) {                                   // no live data: show no buses, pulse the home lamp
-    uint8_t level = 40 + (sin8(now / 12) >> 2);
+    uint8_t level = 70 + (sin8(now / 12) >> 1);
     setLamp(board::STREET_LAMPS[board::HOME_STREET_INDEX].led, board::scale(AMBER, level));
   } else {
     board::Color street[NUM_STREET];
@@ -289,12 +334,13 @@ static void handleRoot() {
       if (cfg.routeId[s].length())
         h += "<tr><td>Route " + htmlEscape(cfg.routeId[s]) + "</td><td>" + String(buses[s].size()) + " in service" + (detour[s] ? ", detour reported" : "") + "</td></tr>";
     if (lastError.length()) h += "<tr><td>Last problem</td><td>" + htmlEscape(lastError) + ", " + ago(now - lastErrorMs) + " ago</td></tr>";
+    h += "<tr class=dim><td>Software</td><td>version " + String(FW_VERSION) + ", " + htmlEscape(updateNote) + "</td></tr>";
     h += "<tr class=dim><td>Requests to SEPTA</td><td>" + String(okCount) + " worked, " + String(errCount) + " failed (" + String(errRun) + " in a row)</td></tr>";
     h += "<tr class=dim><td>Running for</td><td>" + ago(now) + "</td></tr>";
     h += "<tr class=dim><td>Wi-Fi signal</td><td>" + String(WiFi.RSSI()) + " dBm</td></tr>";
     h += "<tr class=dim><td>Free memory</td><td>" + String(ESP.getFreeHeap() / 1024) + " KB (lowest " + String(ESP.getMinFreeHeap() / 1024) + " KB)</td></tr>";
   }
-  h += F("</table><p><a href='/test'>Run the lamp wiring check (2 minutes)</a> &nbsp; <a href='/stoptest'>Stop the check</a></p><h2>Settings</h2>"
+  h += F("</table><p><a href='/test'>Run the lamp wiring check (2 minutes)</a> &nbsp; <a href='/stoptest'>Stop the check</a> &nbsp; <a href='/update'>Check for new software now</a></p><h2>Settings</h2>"
          "<form method=post action=/save><textarea name=config>");
   h += htmlEscape(config);
   h += F("</textarea><p><button>Save</button></p></form>"
@@ -347,6 +393,7 @@ void setup() {
   server.on("/save", HTTP_POST, handleSave);
   server.on("/defaults", HTTP_POST, handleDefaults);
   server.on("/test", HTTP_GET, []() { testUntilMs = millis() + 120000u; server.sendHeader("Location", "/"); server.send(303); });
+  server.on("/update", HTTP_GET, []() { updateCheckNow = true; server.sendHeader("Location", "/"); server.send(303); });
   server.on("/stoptest", HTTP_GET, []() { testUntilMs = 0; server.sendHeader("Location", "/"); server.send(303); });
   server.begin();
 
@@ -357,6 +404,18 @@ void loop() {
   server.handleClient();
   uint32_t now = millis();
 
+  static bool updateShown = false;
+  if (updating) {                                // installing new software: home lamp blue, and leave the LEDs alone meanwhile
+    if (!updateShown) {
+      fill_solid(leds, MAX_LEDS, CRGB::Black);
+      setLamp(board::STREET_LAMPS[board::HOME_STREET_INDEX].led, {0, 0, 160});
+      FastLED.show();
+      updateShown = true;
+    }
+    delay(20);
+    return;
+  }
+  updateShown = false;
   if (now - lastRenderMs >= 200) {
     lastRenderMs = now;
     render();

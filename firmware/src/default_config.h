@@ -7,6 +7,7 @@ static const char DEFAULT_CONFIG[] = R"json({
   "tail_level": 8,
   "fetch_seconds": 30,
   "dim_lamp": "ahead",
+  "auto_update": true,
   "hidden_before": [92, 124, 124, 191, 195, 211, 211, 211, 212, 213, 214, 215, 217, 218, 219, 220],
   "routes": [
     {"id": "4", "color": "ff8a00"},
