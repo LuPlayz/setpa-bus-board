@@ -454,7 +454,9 @@ def wiring_order(lamps):
     rows = [[l for l in below if l["y_in"] == y] for y in sorted({l["y_in"] for l in below})]
     chain = path + snake(rows)
     assert len(chain) == len(lamps)
-    hidden = []                           # lamp numbers that need an unused pixel wired in before them
+    # Lamp numbers that need an unused pixel wired in before them. On the South St to Oregon board the chain
+    # starts with one: the controller sits a little way from the first hole, and that spare lamp is the slack.
+    hidden = [0] if BOTTOM == "legend" else []
     for i, l in enumerate(chain):
         l["led"] = i
         if i: hidden += [i] * (math.ceil(dist(chain[i - 1], l) / MAX_HOP - 1e-6) - 1)
