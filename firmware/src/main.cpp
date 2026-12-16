@@ -50,7 +50,7 @@ static uint8_t failCount[NUM_SLOTS] = {};
 static uint32_t lastOkMs = 0, lastRenderMs = 0, testUntilMs = 0, tick = 0;
 static bool everOk = false;
 static String lastError = "";
-static uint32_t lastErrorMs = 0, okCount = 0, errCount = 0, cfgGen = 0, wifiDownSince = 0;
+static uint32_t lastErrorMs = 0, okCount = 0, errCount = 0, errRun = 0, restarts = 0, cfgGen = 0, wifiDownSince = 0;
 static WebServer server(80);
 static WiFiClientSecure net;                     // one connection to SEPTA, kept open between requests; used only by the fetch task
 
@@ -129,24 +129,28 @@ static double number(JsonVariant v) {            // SEPTA sends some numbers as 
 
 static void noteError(const String& what) {
   Guard g;
-  lastError = what; lastErrorMs = millis(); errCount++;
+  lastError = what; lastErrorMs = millis(); errCount++; errRun++;
 }
 
+// One HTTP client for the life of the board. It has to outlive each request: an HTTP client that is
+// thrown away closes the connection with it, and a new secure handshake every few seconds wears the board down.
+static HTTPClient http;
+
 static bool httpGet(const String& url, String& body, String& error) {
-  HTTPClient http;
   http.setReuse(true);                           // keep the secure connection open: one handshake serves many requests
   http.setConnectTimeout(6000);
   http.setTimeout(8000);
-  if (!http.begin(net, url)) { error = "could not connect"; net.stop(); return false; }
+  String memory = ", " + String(ESP.getFreeHeap() / 1024) + " KB free";
+  if (!http.begin(net, url)) { error = "could not connect" + memory; http.end(); net.stop(); return false; }
   int code = http.GET();
   if (code != 200) {
-    error = code < 0 ? "connection: " + HTTPClient::errorToString(code) : "HTTP " + String(code);
+    error = (code < 0 ? "connection: " + HTTPClient::errorToString(code) : "HTTP " + String(code)) + memory;
     http.end(); net.stop();                      // start from a fresh connection next time
     return false;
   }
   body = http.getString();
-  http.end();
-  if (!body.length()) { error = "empty reply"; net.stop(); return false; }
+  http.end();                                    // leaves the connection open for the next request
+  if (!body.length()) { error = "empty reply" + memory; net.stop(); return false; }
   return true;
 }
 
@@ -180,7 +184,7 @@ static bool fetchBuses(int slot, const String& routeId, uint32_t gen) {
   if (gen != cfgGen) return false;               // settings changed while we were fetching
   buses[slot] = list;
   tracker.update(slot, list, millis());
-  everOk = true; lastOkMs = millis(); failCount[slot] = 0; okCount++;
+  everOk = true; lastOkMs = millis(); failCount[slot] = 0; okCount++; errRun = 0;
   return true;
 }
 
@@ -285,7 +289,7 @@ static void handleRoot() {
       if (cfg.routeId[s].length())
         h += "<tr><td>Route " + htmlEscape(cfg.routeId[s]) + "</td><td>" + String(buses[s].size()) + " in service" + (detour[s] ? ", detour reported" : "") + "</td></tr>";
     if (lastError.length()) h += "<tr><td>Last problem</td><td>" + htmlEscape(lastError) + ", " + ago(now - lastErrorMs) + " ago</td></tr>";
-    h += "<tr class=dim><td>Requests to SEPTA</td><td>" + String(okCount) + " worked, " + String(errCount) + " failed</td></tr>";
+    h += "<tr class=dim><td>Requests to SEPTA</td><td>" + String(okCount) + " worked, " + String(errCount) + " failed (" + String(errRun) + " in a row)</td></tr>";
     h += "<tr class=dim><td>Running for</td><td>" + ago(now) + "</td></tr>";
     h += "<tr class=dim><td>Wi-Fi signal</td><td>" + String(WiFi.RSSI()) + " dBm</td></tr>";
     h += "<tr class=dim><td>Free memory</td><td>" + String(ESP.getFreeHeap() / 1024) + " KB (lowest " + String(ESP.getMinFreeHeap() / 1024) + " KB)</td></tr>";
@@ -360,13 +364,13 @@ void loop() {
     FastLED.show();
   }
 
-  // Look after itself: if Wi-Fi has been gone for 3 minutes, or SEPTA has not answered for 10, start afresh.
+  // Look after itself: if Wi-Fi has been gone for 3 minutes, or requests to SEPTA have failed for 90 seconds, start afresh.
   bool up = WiFi.status() == WL_CONNECTED;
   if (up) wifiDownSince = 0; else if (!wifiDownSince) wifiDownSince = now | 1;
   bool wifiLost = wifiDownSince && now - wifiDownSince > 180000u;
   uint32_t quietSince;
   { Guard g; quietSince = everOk ? lastOkMs : 0; }
-  bool septaQuiet = up && now > quietSince && now - quietSince > 600000u;
+  bool septaQuiet = up && now > quietSince && now - quietSince > 90000u && now > 90000u;
   if (wifiLost || septaQuiet) { delay(200); ESP.restart(); }
   delay(2);
 }
