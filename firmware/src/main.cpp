@@ -130,6 +130,24 @@ static String readConfigFile() {
   return s.length() ? s : String(DEFAULT_CONFIG);
 }
 
+// Settings saved on the board outlive software updates. When an update changes how the lamps are wired
+// (a higher "layout_rev" in the built-in settings), carry that part over and leave everything else alone.
+static void migrateSavedConfig() {
+  File f = LittleFS.open(CONFIG_PATH, "r");
+  if (!f) return;
+  String text = f.readString(); f.close();
+  JsonDocument saved, builtIn;
+  if (deserializeJson(saved, text) || deserializeJson(builtIn, DEFAULT_CONFIG)) return;
+  int have = saved["layout_rev"] | 0, want = builtIn["layout_rev"] | 0;
+  if (have >= want) return;
+  saved["hidden_before"] = builtIn["hidden_before"];
+  saved["layout_rev"] = want;
+  File out = LittleFS.open(CONFIG_PATH, "w");
+  if (!out) return;
+  serializeJsonPretty(saved, out);
+  out.close();
+}
+
 // ---------- SEPTA ----------
 
 static double number(JsonVariant v) {            // SEPTA sends some numbers as text
@@ -374,6 +392,7 @@ void setup() {
   FastLED.addLeds<WS2811, LED_PIN, LED_ORDER>(leds, MAX_LEDS);
   FastLED.setMaxPowerInVoltsAndMilliamps(5, 4000);
   LittleFS.begin(true);
+  migrateSavedConfig();
   String error;
   if (!applyConfig(readConfigFile(), error)) applyConfig(String(DEFAULT_CONFIG), error);
   FastLED.setBrightness(cfg.brightness);
