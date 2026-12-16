@@ -104,6 +104,7 @@ struct Vehicle {
   char dir;                      // SEPTA's label for the trip: 'N','S','E','W' or 0
   Pt pos;                        // grid position, after rectify and zones
   char heading = 0;              // which way the bus is actually pointing, if known (63 is "southbound" along Oregon Ave)
+  int16_t nextLamp = -1;         // lamp at the bus's next stop, if SEPTA named one that is on the board
 };
 
 class Tracker {
@@ -118,6 +119,9 @@ class Tracker {
         else s.tail = lamp >= 0 ? lampBehind(lamp, v.heading ? v.heading : v.dir) : -1;               // first sighting: infer from heading
         s.lamp = lamp;
       }
+      // The lamp ahead: SEPTA's next stop when it is a corner on the board, otherwise one corner on in the way the bus points.
+      char way = v.heading ? v.heading : v.dir;
+      s.lead = v.nextLamp >= 0 && v.nextLamp != lamp ? v.nextLamp : (lamp >= 0 ? lampAhead(lamp, way) : -1);
       s.slot = slot; s.lastMs = nowMs;
     }
     for (auto it = seen_.begin(); it != seen_.end();)
@@ -127,9 +131,12 @@ class Tracker {
 
   void clear() { seen_.clear(); }
   size_t count() const { return seen_.size(); }
+  size_t onBoard() const { size_t n = 0; for (const auto& kv : seen_) if (kv.second.lamp >= 0) n++; return n; }
 
   // Colour for every street lamp. Two buses on one lamp take turns, one second each.
-  void render(const Color* slotColor, uint8_t busLevel, uint8_t tailLevel, uint32_t nowMs, Color* out) const {
+  // The dim lamp is the corner behind each bus, or with ahead = true the corner it is heading for. A bus still
+  // outside the map shows its dim lamp as soon as its next stop is on the map.
+  void render(const Color* slotColor, uint8_t busLevel, uint8_t tailLevel, uint32_t nowMs, Color* out, bool ahead = false) const {
     uint8_t nBus[NUM_STREET] = {0}, pick[NUM_STREET];
     int8_t tail[NUM_STREET];
     for (int i = 0; i < NUM_STREET; i++) { tail[i] = -1; pick[i] = 0; }
@@ -137,7 +144,8 @@ class Tracker {
     for (const auto& kv : seen_) {
       const Seen& s = kv.second;
       if (s.lamp >= 0) nBus[s.lamp]++;
-      if (s.tail >= 0 && tail[s.tail] < 0) tail[s.tail] = s.slot;
+      int16_t dim = ahead ? s.lead : s.tail;
+      if (dim >= 0 && tail[dim] < 0) tail[dim] = s.slot;
     }
     uint8_t idx[NUM_STREET] = {0};
     for (const auto& kv : seen_) {
@@ -154,14 +162,24 @@ class Tracker {
 
   int lampOf(const std::string& id) const { auto it = seen_.find(id); return it == seen_.end() ? -1 : it->second.lamp; }
   int tailOf(const std::string& id) const { auto it = seen_.find(id); return it == seen_.end() ? -1 : it->second.tail; }
+  int leadOf(const std::string& id) const { auto it = seen_.find(id); return it == seen_.end() ? -1 : it->second.lead; }
 
  private:
-  struct Seen { int16_t lamp = -1, tail = -1; uint8_t slot = 0; uint32_t lastMs = 0; };
+  struct Seen { int16_t lamp = -1, tail = -1, lead = -1; uint8_t slot = 0; uint32_t lastMs = 0; };
   std::map<std::string, Seen> seen_;
 
   static bool near(int a, int b) {
     float dc = STREET_LAMPS[a].col - STREET_LAMPS[b].col, dr = STREET_LAMPS[a].row - STREET_LAMPS[b].row;
     return dc * dc + dr * dr <= 1.6f * 1.6f;
+  }
+  static int lampAhead(int lamp, char dir) {
+    switch (dir) {
+      case 'N': return lampBehind(lamp, 'S');
+      case 'S': return lampBehind(lamp, 'N');
+      case 'E': return lampBehind(lamp, 'W');
+      case 'W': return lampBehind(lamp, 'E');
+      default: return -1;
+    }
   }
   static int lampBehind(int lamp, char dir) {
     Pt p = {STREET_LAMPS[lamp].col, STREET_LAMPS[lamp].row};
@@ -203,6 +221,32 @@ inline bool locationOnBoard(const char* text) {
     }
   }
   return (ns && ew) || (any && (ns || ew));
+}
+
+// The lamp at a named corner, e.g. "Morris St & 5th St", or -1 if it is not a corner with a lamp.
+inline int cornerToLamp(const char* text) {
+  static const char* NS[] = {"BROAD", "13TH", "12TH", "11TH", "10TH", "9TH", "8TH", "7TH", "6TH", "5TH", "4TH", "3RD", "2ND", "FRONT"};
+  if (!text) return -1;
+  float col = NAN, row = NAN; std::string tok, prev;
+  auto flush = [&]() {
+    if (tok.empty()) return;
+    for (int i = 0; i < 14; i++) if (tok == NS[i]) col = float(i);
+    if (tok == "MOYAMENSING") col = 10.5f;
+    if (tok == "WATER") col = 13.0f;
+    for (int i = 1; i < NUM_ROWS; i++) if (tok == ROW_FIT[i].name) row = float(FIRST_ROW + i);
+    if (prev == "SOUTH" && (tok == "ST" || tok == "STREET")) row = float(FIRST_ROW);
+    prev = tok; tok.clear();
+  };
+  for (const char* p = text; ; p++) {
+    char ch = *p;
+    if (ch >= 'a' && ch <= 'z') ch -= 32;
+    if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) tok += ch;
+    else { flush(); if (!*p) break; }
+  }
+  if (std::isnan(col) || std::isnan(row)) return -1;
+  for (int i = 0; i < NUM_STREET; i++)
+    if (std::fabs(STREET_LAMPS[i].col - col) < 0.3f && STREET_LAMPS[i].row == row) return i;
+  return -1;
 }
 
 // True if the notice is only about a closed stop, not a change of streets.

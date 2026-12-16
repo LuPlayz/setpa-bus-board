@@ -25,7 +25,7 @@ ZONES = [{"route": "64", "dir": "", "c0": -1, "c1": 13.4, "r0": -0.6, "r1": 1.5,
 def block(key, items):
     return f'  "{key}": [\n' + ",\n".join("    " + json.dumps(i, separators=(", ", ": ")) for i in items) + "\n  ]"
 
-body = ("{\n" + '  "brightness": 140,\n  "tail_level": 28,\n  "fetch_seconds": 30,\n  "hidden_before": '
+body = ("{\n" + '  "brightness": 140,\n  "tail_level": 28,\n  "fetch_seconds": 30,\n  "dim_lamp": "ahead",\n  "hidden_before": '
         + json.dumps(layout.get("hidden_before", [])) + ",\n"
         + block("routes", [{"id": r, "color": COLORS[r]} for r in ROUTES]) + ",\n" + block("zones", ZONES) + "\n}")
 json.loads(body)

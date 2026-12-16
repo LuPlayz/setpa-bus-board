@@ -133,6 +133,31 @@ int main() {
     t.update(7, {v}, 1000);
     CHECK(t.tailOf("b") == lampAt(6, 17), "tail goes by the way the bus is pointing");
   }
+  // The lamp ahead: SEPTA's next stop where it names a corner on the board, otherwise by heading.
+  {
+    CHECK(cornerToLamp("Morris St & 5th St") == lampAt(9, 7), "Morris & 5th");
+    CHECK(cornerToLamp("7th St & Wolf St") == lampAt(7, 13), "7th & Wolf");
+    CHECK(cornerToLamp("South St & 10th St") == lampAt(4, -6), "South St & 10th");
+    CHECK(cornerToLamp("Oregon Av & Broad St - FS") == lampAt(0, 17), "Oregon & Broad, far side");
+    CHECK(cornerToLamp("Moyamensing Av & Morris St") == lampAt(10.5f, 7), "Moyamensing & Morris");
+    CHECK(cornerToLamp("Broad St & Girard Av") == -1 && cornerToLamp("") == -1 && cornerToLamp(nullptr) == -1, "corners off the board");
+    Tracker t; Color colors[NUM_SLOTS] = {}; colors[2] = {255, 0, 0}; Color out[NUM_STREET];
+    Vehicle a{"a", 2, 'E', {7, 7}}; a.nextLamp = cornerToLamp("Morris St & 6th St");
+    t.update(2, {a}, 1000);
+    CHECK(t.leadOf("a") == lampAt(8, 7), "lead lamp is the next stop");
+    t.render(colors, 255, 30, 1000, out, true);
+    CHECK(out[lampAt(7, 7)].r == 255 && out[lampAt(8, 7)].r == 30 && out[lampAt(6, 7)].r == 0, "dim lamp ahead, none behind");
+    t.render(colors, 255, 30, 1000, out, false);
+    CHECK(out[lampAt(6, 7)].r == 30 && out[lampAt(8, 7)].r == 0, "dim lamp behind when asked");
+    Vehicle b{"b", 2, 'E', {8, 7}};                        // no next stop given: one corner on, by direction
+    t.update(2, {b}, 2000);
+    CHECK(t.leadOf("b") == lampAt(9, 7), "lead lamp by heading");
+    Vehicle c{"c", 2, 'E', {-3, 7}}; c.nextLamp = cornerToLamp("Morris St & Broad St");   // still west of the map
+    t.update(2, {c}, 3000);
+    CHECK(t.lampOf("c") == -1 && t.leadOf("c") == lampAt(0, 7), "a bus about to enter shows its dim lamp at the edge");
+    CHECK(t.onBoard() == 0 && t.count() == 1, "on-map count");
+  }
+
   CHECK(dirLetter("NorthBound") == 'N' && dirLetter("westbound") == 'W' && dirLetter("") == 0 && dirLetter(nullptr) == 0, "direction letters");
 
   std::printf(failures ? "\n%d check(s) failed\n" : "all checks passed\n", failures);

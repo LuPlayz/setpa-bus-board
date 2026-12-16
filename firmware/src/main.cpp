@@ -1,6 +1,9 @@
 // Bus lamp board: fetches live SEPTA bus positions over Wi-Fi and lights the
 // lamp at each bus's corner, a dim tail lamp behind it, and a lamp in the printed
 // key for any route on detour. All board logic lives in core/core.h.
+//
+// Two things run side by side: loop() drives the lamps and the settings page, and a
+// separate task talks to SEPTA. A slow or stuck request can therefore never freeze the lamps.
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -30,6 +33,7 @@ static const board::Color AMBER = {255, 150, 30};
 struct Config {
   uint8_t brightness = 140, tailLevel = 28;
   uint16_t fetchSeconds = 30;
+  bool dimAhead = true;                          // dim lamp shows the corner ahead of each bus (true) or the one behind (false)
   String routeId[NUM_SLOTS];
   board::Color color[NUM_SLOTS] = {};
   std::vector<board::Zone> zones;
@@ -43,10 +47,19 @@ static board::Tracker tracker;
 static std::vector<board::Vehicle> buses[NUM_SLOTS];
 static bool detour[NUM_SLOTS] = {};
 static uint8_t failCount[NUM_SLOTS] = {};
-static uint32_t lastOkMs = 0, lastTickMs = 0, lastRenderMs = 0, testUntilMs = 0, tick = 0;
+static uint32_t lastOkMs = 0, lastRenderMs = 0, testUntilMs = 0, tick = 0;
 static bool everOk = false;
 static String lastError = "";
+static uint32_t lastErrorMs = 0, okCount = 0, errCount = 0, cfgGen = 0, wifiDownSince = 0;
 static WebServer server(80);
+static WiFiClientSecure net;                     // one connection to SEPTA, kept open between requests; used only by the fetch task
+
+// Everything above is shared between loop() and the fetch task. Hold the lock while touching it.
+static SemaphoreHandle_t stateLock;
+struct Guard {
+  Guard() { xSemaphoreTake(stateLock, portMAX_DELAY); }
+  ~Guard() { xSemaphoreGive(stateLock); }
+};
 
 // ---------- configuration ----------
 
@@ -63,6 +76,7 @@ static bool applyConfig(const String& json, String& error) {
   c.brightness = doc["brightness"] | 140;
   c.tailLevel = doc["tail_level"] | 28;
   c.fetchSeconds = max(2 * NUM_SLOTS, int(doc["fetch_seconds"] | 30));   // at most one request to SEPTA every 2 seconds
+  c.dimAhead = strcmp(doc["dim_lamp"] | "ahead", "behind") != 0;
   // Each route's detour lamp sits beside its printed number in the key, so routes go by number, not by order.
   for (int s = 0; s < NUM_SLOTS; s++) c.color[s] = {255, 255, 255};
   for (JsonObject r : doc["routes"].as<JsonArray>()) {
@@ -86,6 +100,7 @@ static bool applyConfig(const String& json, String& error) {
   for (JsonVariant h : doc["hidden_before"].as<JsonArray>()) c.hiddenBefore.push_back(h.as<uint16_t>());
   if (NUM_LAMPS + (int)c.hiddenBefore.size() > MAX_LEDS) { error = "Too many hidden pixels."; return false; }
 
+  Guard g;
   cfg = c;
   for (int lamp = 0; lamp < NUM_LAMPS; lamp++) {
     int shift = 0;
@@ -95,6 +110,7 @@ static bool applyConfig(const String& json, String& error) {
   tracker.clear();
   for (int s = 0; s < NUM_SLOTS; s++) { buses[s].clear(); detour[s] = false; failCount[s] = 0; }
   tick = 0;
+  cfgGen++;                                      // a fetch that started under the old settings is thrown away
   return true;
 }
 
@@ -111,28 +127,41 @@ static double number(JsonVariant v) {            // SEPTA sends some numbers as 
   return v.is<const char*>() ? atof(v.as<const char*>()) : v.as<double>();
 }
 
-static bool httpGet(const String& url, String& body) {
-  WiFiClientSecure client;
-  client.setInsecure();                          // public read-only data; no certificate pinning
+static void noteError(const String& what) {
+  Guard g;
+  lastError = what; lastErrorMs = millis(); errCount++;
+}
+
+static bool httpGet(const String& url, String& body, String& error) {
   HTTPClient http;
+  http.setReuse(true);                           // keep the secure connection open: one handshake serves many requests
+  http.setConnectTimeout(6000);
   http.setTimeout(8000);
-  if (!http.begin(client, url)) { lastError = "could not connect"; return false; }
+  if (!http.begin(net, url)) { error = "could not connect"; net.stop(); return false; }
   int code = http.GET();
-  if (code != 200) { lastError = "HTTP " + String(code); http.end(); return false; }
+  if (code != 200) {
+    error = code < 0 ? "connection: " + HTTPClient::errorToString(code) : "HTTP " + String(code);
+    http.end(); net.stop();                      // start from a fresh connection next time
+    return false;
+  }
   body = http.getString();
   http.end();
+  if (!body.length()) { error = "empty reply"; net.stop(); return false; }
   return true;
 }
 
-static bool fetchBuses(int slot) {
-  String body;
-  if (!httpGet("https://www3.septa.org/api/TransitView/index.php?route=" + cfg.routeId[slot], body)) return false;
+// Fetch one route's buses. Runs in the fetch task; takes the lock only to read settings and to store the result.
+static bool fetchBuses(int slot, const String& routeId, uint32_t gen) {
+  String body, error;
+  if (!httpGet("https://www3.septa.org/api/TransitView/index.php?route=" + routeId, body, error)) { noteError(error); return false; }
   JsonDocument filter;
   JsonObject f = filter["bus"][0].to<JsonObject>();
-  f["lat"] = true; f["lng"] = true; f["VehicleID"] = true; f["label"] = true; f["Direction"] = true; f["heading"] = true;
+  f["lat"] = true; f["lng"] = true; f["VehicleID"] = true; f["label"] = true; f["Direction"] = true; f["heading"] = true; f["next_stop_name"] = true;
   JsonDocument doc;
-  if (deserializeJson(doc, body, DeserializationOption::Filter(filter))) { lastError = "could not read bus data"; return false; }
-  std::string route = cfg.routeId[slot].c_str();
+  if (deserializeJson(doc, body, DeserializationOption::Filter(filter))) { noteError("could not read bus data"); return false; }
+  std::string route = routeId.c_str();
+  std::vector<board::Zone> zones;
+  { Guard g; zones = cfg.zones; }
   std::vector<board::Vehicle> list;
   for (JsonObject b : doc["bus"].as<JsonArray>()) {
     double lat = number(b["lat"]), lon = number(b["lng"]);
@@ -143,18 +172,21 @@ static bool fetchBuses(int slot) {
     v.slot = slot;
     v.dir = board::dirLetter(b["Direction"] | "");
     if (!b["heading"].isNull()) v.heading = board::headingLetter(number(b["heading"]));
-    v.pos = board::busToGrid(lon, lat, route, v.dir, cfg.zones);
+    v.pos = board::busToGrid(lon, lat, route, v.dir, zones);
+    v.nextLamp = board::cornerToLamp(b["next_stop_name"] | "");
     list.push_back(v);
   }
+  Guard g;
+  if (gen != cfgGen) return false;               // settings changed while we were fetching
   buses[slot] = list;
   tracker.update(slot, list, millis());
+  everOk = true; lastOkMs = millis(); failCount[slot] = 0; okCount++;
   return true;
 }
 
-static void fetchDetour(int slot) {
-  String body;
-  String before = lastError;                     // SEPTA's detour feed rejects some routes (63); that is not a fault worth reporting
-  if (!httpGet("https://www3.septa.org/api/BusDetours/index.php?route=" + cfg.routeId[slot], body)) { lastError = before; return; }
+static void fetchDetour(int slot, const String& routeId, uint32_t gen) {
+  String body, error;                            // SEPTA's detour feed rejects some routes (63); that is not a fault worth reporting
+  if (!httpGet("https://www3.septa.org/api/BusDetours/index.php?route=" + routeId, body, error)) return;
   JsonDocument doc;
   if (deserializeJson(doc, body)) return;
   bool any = false;
@@ -163,7 +195,33 @@ static void fetchDetour(int slot) {
       if (board::isStopNotice(d["current_message"] | "")) continue;
       if (board::locationOnBoard(d["start_location"] | "") || board::locationOnBoard(d["end_location"] | "")) any = true;
     }
-  detour[slot] = any;
+  Guard g;
+  if (gen == cfgGen) detour[slot] = any;
+}
+
+// One route per turn, so all routes refresh once every fetch_seconds.
+static void fetchTask(void*) {
+  uint32_t lastTurn = 0;
+  for (;;) {
+    uint32_t interval, gen, turn; int slot = 0; String routeId; bool detours = false, due;
+    {
+      Guard g;
+      interval = cfg.fetchSeconds * 1000u / NUM_SLOTS;
+      due = tick == 0 || millis() - lastTurn >= interval;
+      if (due && WiFi.status() == WL_CONNECTED) {
+        turn = tick++; slot = turn % NUM_SLOTS; routeId = cfg.routeId[slot]; gen = cfgGen;
+        detours = turn % (NUM_SLOTS * 25) < (uint32_t)NUM_SLOTS;      // detours: at start, then about every 12 minutes
+      } else due = false;
+    }
+    if (!due) { vTaskDelay(pdMS_TO_TICKS(50)); continue; }
+    lastTurn = millis();
+    if (!routeId.length()) continue;
+    if (!fetchBuses(slot, routeId, gen)) {
+      Guard g;
+      if (gen == cfgGen && ++failCount[slot] > 6) { buses[slot].clear(); tracker.update(slot, {}, millis()); }
+    }
+    if (detours) fetchDetour(slot, routeId, gen);
+  }
 }
 
 // ---------- lamps ----------
@@ -178,22 +236,21 @@ static void render() {
   if (now < testUntilMs) {                       // wiring check: every lamp dim, one bright lamp running down the chain
     for (int i = 0; i < NUM_LAMPS; i++) setLamp(i, {12, 12, 12});
     setLamp((now / 200) % NUM_LAMPS, {255, 255, 255});
-    FastLED.show();
     return;
   }
 
+  Guard g;
   bool stale = !everOk || now - lastOkMs > 120000u;
   if (stale) {                                   // no live data: show no buses, pulse the home lamp
     uint8_t level = 40 + (sin8(now / 12) >> 2);
     setLamp(board::STREET_LAMPS[board::HOME_STREET_INDEX].led, board::scale(AMBER, level));
   } else {
     board::Color street[NUM_STREET];
-    tracker.render(cfg.color, 255, cfg.tailLevel, now, street);
+    tracker.render(cfg.color, 255, cfg.tailLevel, now, street, cfg.dimAhead);
     for (int i = 0; i < NUM_STREET; i++) setLamp(board::STREET_LAMPS[i].led, street[i]);
     for (int s = 0; s < NUM_SLOTS; s++)          // key: a route's lamp is lit only while it is on detour
       if (cfg.routeId[s].length() && detour[s]) setLamp(board::DETOUR_LED[s], AMBER);
   }
-  FastLED.show();
 }
 
 // ---------- settings page ----------
@@ -206,20 +263,36 @@ static String htmlEscape(const String& s) {
   return o;
 }
 
+static String ago(uint32_t ms) {
+  uint32_t sec = ms / 1000;
+  if (sec < 120) return String(sec) + " s";
+  if (sec < 7200) return String(sec / 60) + " min";
+  return String(sec / 3600) + " h";
+}
+
 static void handleRoot() {
+  String config = readConfigFile();
   String h = F("<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Bus board</title>"
                "<style>body{font:16px system-ui;margin:24px;max-width:760px}textarea{width:100%;height:420px;font:13px monospace}"
-               "td{padding:2px 14px 2px 0}button{font:16px system-ui;padding:8px 16px}</style><h1>Bus board</h1><table>");
-  uint32_t now = millis();
-  h += "<tr><td>Live data</td><td>" + (everOk ? String((now - lastOkMs) / 1000) + " s ago" : String("none yet")) + "</td></tr>";
-  h += "<tr><td>Buses on the board</td><td>" + String(tracker.count()) + "</td></tr>";
-  for (int s = 0; s < NUM_SLOTS; s++)
-    if (cfg.routeId[s].length())
-      h += "<tr><td>Route " + htmlEscape(cfg.routeId[s]) + "</td><td>" + String(buses[s].size()) + " in service" + (detour[s] ? ", detour reported" : "") + "</td></tr>";
-  if (lastError.length()) h += "<tr><td>Last problem</td><td>" + htmlEscape(lastError) + "</td></tr>";
-  h += F("</table><p><a href='/test'>Run the lamp wiring check (2 minutes)</a></p><h2>Settings</h2>"
+               "td{padding:2px 14px 2px 0}button{font:16px system-ui;padding:8px 16px}.dim{color:#777}</style><h1>Bus board</h1><table>");
+  {
+    Guard g;
+    uint32_t now = millis();
+    if (now < testUntilMs) h += "<tr><td>Lamp wiring check</td><td>running, " + String((testUntilMs - now) / 1000) + " s left</td></tr>";
+    h += "<tr><td>Live data</td><td>" + (everOk ? ago(now - lastOkMs) + " ago" : String("none yet")) + "</td></tr>";
+    h += "<tr><td>Buses on the map now</td><td>" + String(tracker.onBoard()) + " of " + String(tracker.count()) + " running on these routes</td></tr>";
+    for (int s = 0; s < NUM_SLOTS; s++)
+      if (cfg.routeId[s].length())
+        h += "<tr><td>Route " + htmlEscape(cfg.routeId[s]) + "</td><td>" + String(buses[s].size()) + " in service" + (detour[s] ? ", detour reported" : "") + "</td></tr>";
+    if (lastError.length()) h += "<tr><td>Last problem</td><td>" + htmlEscape(lastError) + ", " + ago(now - lastErrorMs) + " ago</td></tr>";
+    h += "<tr class=dim><td>Requests to SEPTA</td><td>" + String(okCount) + " worked, " + String(errCount) + " failed</td></tr>";
+    h += "<tr class=dim><td>Running for</td><td>" + ago(now) + "</td></tr>";
+    h += "<tr class=dim><td>Wi-Fi signal</td><td>" + String(WiFi.RSSI()) + " dBm</td></tr>";
+    h += "<tr class=dim><td>Free memory</td><td>" + String(ESP.getFreeHeap() / 1024) + " KB (lowest " + String(ESP.getMinFreeHeap() / 1024) + " KB)</td></tr>";
+  }
+  h += F("</table><p><a href='/test'>Run the lamp wiring check (2 minutes)</a> &nbsp; <a href='/stoptest'>Stop the check</a></p><h2>Settings</h2>"
          "<form method=post action=/save><textarea name=config>");
-  h += htmlEscape(readConfigFile());
+  h += htmlEscape(config);
   h += F("</textarea><p><button>Save</button></p></form>"
          "<form method=post action=/defaults><p><button>Restore the original settings</button></p></form>");
   server.send(200, "text/html", h);
@@ -247,6 +320,7 @@ static void handleDefaults() {
 
 void setup() {
   Serial.begin(115200);
+  stateLock = xSemaphoreCreateMutex();
   FastLED.addLeds<WS2811, LED_PIN, LED_ORDER>(leds, MAX_LEDS);
   FastLED.setMaxPowerInVoltsAndMilliamps(5, 4000);
   LittleFS.begin(true);
@@ -257,35 +331,42 @@ void setup() {
   FastLED.show();
 
   WiFiManager wm;                                // first run: join the "BusBoard-Setup" network to enter Wi-Fi details
-  wm.autoConnect("BusBoard-Setup");
+  wm.setConfigPortalTimeout(180);                // Wi-Fi known but not reachable (router restarting): try again, do not wait forever
+  if (!wm.autoConnect("BusBoard-Setup")) ESP.restart();
+  WiFi.setAutoReconnect(true);
   MDNS.begin("busboard");                        // settings page at http://busboard.local
+
+  net.setInsecure();                             // public read-only data; no certificate pinning
+  net.setHandshakeTimeout(10);                   // seconds
 
   server.on("/", HTTP_GET, handleRoot);
   server.on("/save", HTTP_POST, handleSave);
   server.on("/defaults", HTTP_POST, handleDefaults);
   server.on("/test", HTTP_GET, []() { testUntilMs = millis() + 120000u; server.sendHeader("Location", "/"); server.send(303); });
+  server.on("/stoptest", HTTP_GET, []() { testUntilMs = 0; server.sendHeader("Location", "/"); server.send(303); });
   server.begin();
+
+  xTaskCreatePinnedToCore(fetchTask, "septa", 16384, nullptr, 1, nullptr, 0);
 }
 
 void loop() {
   server.handleClient();
   uint32_t now = millis();
 
-  // One route per tick, so all routes refresh once every fetch_seconds.
-  if (WiFi.status() == WL_CONNECTED && (tick == 0 || now - lastTickMs >= cfg.fetchSeconds * 1000u / NUM_SLOTS)) {
-    lastTickMs = now;
-    int slot = tick % NUM_SLOTS;
-    if (cfg.routeId[slot].length()) {
-      if (fetchBuses(slot)) { everOk = true; lastOkMs = millis(); failCount[slot] = 0; }
-      else if (++failCount[slot] > 6) buses[slot].clear();
-      if (tick % (NUM_SLOTS * 25) < (uint32_t)NUM_SLOTS) fetchDetour(slot);       // detours: at start, then about every 10 minutes
-    }
-    tick++;
-  }
-
   if (now - lastRenderMs >= 200) {
     lastRenderMs = now;
-    FastLED.setBrightness(cfg.brightness);
     render();
+    FastLED.setBrightness(cfg.brightness);
+    FastLED.show();
   }
+
+  // Look after itself: if Wi-Fi has been gone for 3 minutes, or SEPTA has not answered for 10, start afresh.
+  bool up = WiFi.status() == WL_CONNECTED;
+  if (up) wifiDownSince = 0; else if (!wifiDownSince) wifiDownSince = now | 1;
+  bool wifiLost = wifiDownSince && now - wifiDownSince > 180000u;
+  uint32_t quietSince;
+  { Guard g; quietSince = everOk ? lastOkMs : 0; }
+  bool septaQuiet = up && now > quietSince && now - quietSince > 600000u;
+  if (wifiLost || septaQuiet) { delay(200); ESP.restart(); }
+  delay(2);
 }
