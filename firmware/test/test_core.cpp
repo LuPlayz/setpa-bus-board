@@ -171,6 +171,15 @@ int main() {
     Vehicle p{"p", 2, 'S', {6, 0}}; p.heading = 'S'; p.nextLamp = cornerToLamp("8th St & Catharine St");   // SEPTA names a stop the bus already passed
     Tracker t3; t3.update(2, {p}, 1000);
     CHECK(cornerToLamp("8th St & Catharine St") >= 0 && t3.lampOf("p") >= 0 && t3.leadOf("p") == cornerToLamp("8th St & Ellsworth St"), "a stop behind the bus is not believed");
+    { Tracker w; w.twoWayOnly = true;
+      Vehicle a{"a", 5, 'S', {6, 3}}, b{"b", 0, 'S', {0, 3}}, c{"c", 6, 'N', {10.5f, 7}}, d{"d", 6, 'S', {10, -3}}, e{"e", 8, 'W', {5, 0}};
+      w.update(5, {a}, 1000); w.update(0, {b}, 1000); w.update(6, {c, d}, 1000); w.update(8, {e}, 1000);
+      CHECK(w.lampOf("a") >= 0 && w.leadOf("a") == -1, "47 on 8th St is one-way: solid lamp only");
+      CHECK(w.leadOf("b") == lampAt(0, 4), "4 on Broad St runs both ways: lamp ahead shown");
+      CHECK(w.leadOf("c") == lampAt(10.5f, 6), "57 on Moyamensing runs both ways: lamp ahead shown");
+      CHECK(w.lampOf("d") >= 0 && w.leadOf("d") == -1, "57 on 3rd St is one-way: solid lamp only");
+      CHECK(w.leadOf("e") == lampAt(4, 0), "64 on Washington runs both ways: lamp ahead shown");
+    }
     Vehicle g{"g", 2, 'E', {7, 9}}; g.nextLamp = cornerToLamp("Morris St & 5th St");     // detoured onto another street, two blocks from its stop
     t.update(2, {g}, 6000);
     CHECK(t.lampOf("g") == lampAt(7, 9) && t.leadOf("g") != lampAt(9, 7), "a detoured bus does not light a lamp back on its regular street");

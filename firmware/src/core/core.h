@@ -98,6 +98,31 @@ inline int snapToLamp(Pt p) {
 
 // ---------- tracker: lamps and tails ----------
 
+// Stretches where a route's buses run both ways along the same street, so a bus lamp alone does not say which way it is going.
+// Everywhere else the route is a one-way pair (7th/8th, 11th/12th, Tasker/Morris ...) and the street itself gives the direction.
+struct TwoWay { const char* route; float c0, r0, c1, r1; };
+constexpr TwoWay TWO_WAY[] = {
+  {"4", 0, -6, 0, 17},
+  {"7", 13, 4, 13, 11}, {"7", 0, 17, 13, 17},
+  {"47", 7, 17, 9, 17},
+  {"57", 11.5f, 0, 11, 3}, {"57", 11, 3, 11, 5}, {"57", 11, 5, 10.5f, 6}, {"57", 10.5f, 6, 10.5f, 9}, {"57", 10.5f, 9, 10, 10},
+  {"63", 0, 17, 13, 17},
+  {"64", 0, 0, 13, 0}, {"64", 13, 0, 13, 4},
+  {"79", 0, 11, 13, 11},
+};
+inline bool twoWayAt(uint8_t slot, int lamp) {
+  if (slot >= NUM_SLOTS || lamp < 0) return false;
+  float c = STREET_LAMPS[lamp].col, r = STREET_LAMPS[lamp].row;
+  for (const TwoWay& w : TWO_WAY) {
+    if (std::string(w.route) != SLOT_ROUTE[slot]) continue;
+    float vc = w.c1 - w.c0, vr = w.r1 - w.r0, t = ((c - w.c0) * vc + (r - w.r0) * vr) / (vc * vc + vr * vr);
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    float dc = c - (w.c0 + t * vc), dr = r - (w.r0 + t * vr);
+    if (dc * dc + dr * dr < 0.3f * 0.3f) return true;
+  }
+  return false;
+}
+
 constexpr float LEAD_REACH = 3.5f;   // blocks; how far ahead of a bus its dim lamp may be
 
 struct Vehicle {
@@ -149,7 +174,8 @@ class Tracker {
                    (v.pos.c < -0.5f && sc <= 1) || (v.pos.c > 13.5f && sc >= 12) ||
                    (v.pos.r < FIRST_ROW - 0.5f && sr <= FIRST_ROW + 1) || (v.pos.r > last + 0.5f && sr >= last - 1);
       }
-      s.lead = lamp < 0 ? (entering ? v.nextLamp : -1) : nextOk ? v.nextLamp : lampAhead(lamp, way);
+      if (lamp >= 0) s.lead = twoWayOnly && !twoWayAt(slot, lamp) ? -1 : nextOk ? v.nextLamp : lampAhead(lamp, way);
+      else s.lead = entering ? v.nextLamp : -1;
       s.slot = slot; s.lastMs = nowMs;
     }
     for (auto it = seen_.begin(); it != seen_.end();)
@@ -157,6 +183,7 @@ class Tracker {
                ? seen_.erase(it) : std::next(it);
   }
 
+  bool twoWayOnly = false;       // show the lamp ahead of a bus on the map only where its route runs both ways on one street
   void clear() { seen_.clear(); }
   size_t count() const { return seen_.size(); }
   size_t onBoard() const { size_t n = 0; for (const auto& kv : seen_) if (kv.second.lamp >= 0) n++; return n; }
