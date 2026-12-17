@@ -134,7 +134,7 @@ class Tracker {
         float dc = STREET_LAMPS[v.nextLamp].col - STREET_LAMPS[lamp].col, dr = STREET_LAMPS[v.nextLamp].row - STREET_LAMPS[lamp].row;
         nextOk = dc == 0 || dr == 0 || dc * dc + dr * dr <= 1.6f * 1.6f;
       }
-      s.lead = nextOk ? v.nextLamp : (lamp >= 0 ? lampAhead(lamp, way) : -1);
+      s.lead = lamp < 0 ? -1 : nextOk ? v.nextLamp : lampAhead(lamp, way);   // no bus lamp, no lamp ahead: a lone lamp reads as a mistake
       s.slot = slot; s.lastMs = nowMs;
     }
     for (auto it = seen_.begin(); it != seen_.end();)
@@ -147,8 +147,7 @@ class Tracker {
   size_t onBoard() const { size_t n = 0; for (const auto& kv : seen_) if (kv.second.lamp >= 0) n++; return n; }
 
   // Colour for every street lamp. Two buses on one lamp take turns, one second each.
-  // The dim lamp is the corner behind each bus, or with ahead = true the corner it is heading for. A bus still
-  // outside the map shows its dim lamp as soon as its next stop is on the map.
+  // The dim lamp is the corner behind each bus, or with ahead = true the corner it is heading for.
   void render(const Color* slotColor, uint8_t busLevel, uint8_t tailLevel, uint32_t nowMs, Color* out, bool ahead = false) const {
     uint8_t nBus[NUM_STREET] = {0}, pick[NUM_STREET];
     int8_t tail[NUM_STREET];

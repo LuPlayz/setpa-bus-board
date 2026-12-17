@@ -154,7 +154,7 @@ int main() {
     CHECK(t.leadOf("b") == lampAt(9, 7), "lead lamp by heading");
     Vehicle c{"c", 2, 'E', {-3, 7}}; c.nextLamp = cornerToLamp("Morris St & Broad St");   // still west of the map
     t.update(2, {c}, 3000);
-    CHECK(t.lampOf("c") == -1 && t.leadOf("c") == lampAt(0, 7), "a bus about to enter shows its dim lamp at the edge");
+    CHECK(t.lampOf("c") == -1 && t.leadOf("c") == -1, "a bus still outside the map lights nothing, not even a lamp ahead");
     CHECK(t.onBoard() == 0 && t.count() == 1, "on-map count");
     Vehicle e{"e", 2, 'E', {-9, 2}}; e.nextLamp = cornerToLamp("Morris St & Broad St");    // detoured, far from the stop SEPTA names
     t.update(2, {e}, 4000);
