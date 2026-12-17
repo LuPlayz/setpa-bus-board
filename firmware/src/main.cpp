@@ -332,6 +332,39 @@ static void render() {
   }
 }
 
+// ---------- what the board is showing, bus by bus (for checking it against the lamps) ----------
+
+static String htmlEscape(const String& s);
+static String cornerName(int lamp) {
+  static const char* COLS[] = {"Broad", "13th", "12th", "11th", "10th", "9th", "8th", "7th", "6th", "5th", "4th", "3rd", "2nd", "Front"};
+  if (lamp < 0) return "-";
+  float c = board::STREET_LAMPS[lamp].col; int r = int(board::STREET_LAMPS[lamp].row) - board::FIRST_ROW;
+  String name = c != int(c) ? String("Moyamensing") : String(COLS[int(c)]);
+  String row = board::ROW_FIT[r].name; row.toLowerCase(); row.setCharAt(0, toupper(row[0]));
+  return name + " & " + row;
+}
+
+static void handleBuses() {
+  String h = F("<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Buses</title>"
+               "<style>body{font:14px system-ui;margin:16px}td,th{padding:3px 8px;text-align:left;border-bottom:1px solid #ccc}</style>"
+               "<h2>Buses on the map right now</h2><table><tr><th>Route</th><th>Bus</th><th>Solid lamp</th><th>Blinking lamp</th><th>Why no blink</th></tr>");
+  {
+    Guard g;
+    for (int s = 0; s < NUM_SLOTS; s++) for (const board::Vehicle& v : buses[s]) {
+      int lamp = tracker.lampOf(v.id), lead = tracker.leadOf(v.id);
+      if (lamp < 0 && lead < 0) continue;
+      String why = "";
+      if (lead < 0) why = board::onRoute(s, lamp) ? "end of its line on the map, or direction unknown" : "off its line, direction unknown";
+      else for (int t = 0; t < NUM_SLOTS; t++) for (const board::Vehicle& o : buses[t])
+        if (o.id != v.id && tracker.lampOf(o.id) == lead) why = "hidden: another bus is on that corner";
+      h += "<tr><td>" + htmlEscape(cfg.routeId[s]) + "</td><td>" + htmlEscape(String(v.id.c_str())) + " " + String(v.dir ? v.dir : '?') + "/" + String(v.heading ? v.heading : '?') +
+           "</td><td>" + (lamp < 0 ? String("(outside the map)") : cornerName(lamp)) + "</td><td>" + cornerName(lead) + "</td><td>" + why + "</td></tr>";
+    }
+  }
+  h += "</table><p>Version " + String(FW_VERSION) + ". <a href='/buses'>Refresh</a> &nbsp; <a href='/'>Back</a></p>";
+  server.send(200, "text/html", h);
+}
+
 // ---------- settings page ----------
 
 static String htmlEscape(const String& s) {
@@ -371,7 +404,7 @@ static void handleRoot() {
     h += "<tr class=dim><td>Wi-Fi signal</td><td>" + String(WiFi.RSSI()) + " dBm</td></tr>";
     h += "<tr class=dim><td>Free memory</td><td>" + String(ESP.getFreeHeap() / 1024) + " KB (lowest " + String(ESP.getMinFreeHeap() / 1024) + " KB)</td></tr>";
   }
-  h += F("</table><p><a href='/test'>Run the lamp wiring check (2 minutes)</a> &nbsp; <a href='/stoptest'>Stop the check</a> &nbsp; <a href='/update'>Check for new software now</a></p><h2>Settings</h2>"
+  h += F("</table><p><a href='/test'>Run the lamp wiring check (2 minutes)</a> &nbsp; <a href='/stoptest'>Stop the check</a> &nbsp; <a href='/update'>Check for new software now</a> &nbsp; <a href='/buses'>List of buses and lamps</a></p><h2>Settings</h2>"
          "<form method=post action=/save><textarea name=config>");
   h += htmlEscape(config);
   h += F("</textarea><p><button>Save</button></p></form>"
@@ -431,6 +464,7 @@ void setup() {
   net.setHandshakeTimeout(10);                   // seconds
 
   server.on("/", HTTP_GET, handleRoot);
+  server.on("/buses", HTTP_GET, handleBuses);
   server.on("/save", HTTP_POST, handleSave);
   server.on("/defaults", HTTP_POST, handleDefaults);
   server.on("/test", HTTP_GET, []() { testUntilMs = millis() + 120000u; server.sendHeader("Location", "/"); server.send(303); });
