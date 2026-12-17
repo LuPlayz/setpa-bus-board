@@ -98,29 +98,43 @@ inline int snapToLamp(Pt p) {
 
 // ---------- tracker: lamps and tails ----------
 
-// Stretches where a route's buses run both ways along the same street, so a bus lamp alone does not say which way it is going.
-// Everywhere else the route is a one-way pair (7th/8th, 11th/12th, Tasker/Morris ...) and the street itself gives the direction.
-struct TwoWay { const char* route; float c0, r0, c1, r1; };
-constexpr TwoWay TWO_WAY[] = {
-  {"4", 0, -6, 0, 17},
-  {"7", 13, 4, 13, 11}, {"7", 0, 17, 13, 17},
-  {"47", 7, 17, 9, 17},
-  {"57", 11.5f, 0, 11, 3}, {"57", 11, 3, 11, 5}, {"57", 11, 5, 10.5f, 6}, {"57", 10.5f, 6, 10.5f, 9}, {"57", 10.5f, 9, 10, 10},
-  {"63", 0, 17, 13, 17},
-  {"64", 0, 0, 13, 0}, {"64", 13, 0, 13, 4},
-  {"79", 0, 11, 13, 11},
+// Where each route runs on the board (the lines printed on the poster), as straight stretches in street grid units.
+// twoWay marks stretches where the route's buses run both ways along the same street, so a bus lamp alone does not
+// say which way it is going; elsewhere the route is a one-way pair (7th/8th, 11th/12th, Tasker/Morris ...).
+struct Stretch { const char* route; float c0, r0, c1, r1; bool twoWay; };
+constexpr Stretch ROUTE_PATH[] = {
+  {"4", 0, -6, 0, 17, true},
+  {"7", 13, 4, 13, 11, true}, {"7", 0, 17, 13, 17, true},
+  {"29", 0, 7, 13, 7, false}, {"29", 13, 7, 13, 6, false}, {"29", 13, 6, 0, 6, false},
+  {"40", 0, -6, 12, -6, false},
+  {"45", 2, -6, 2, 17, false}, {"45", 2, 17, 3, 17, false}, {"45", 3, 17, 3, 6, false}, {"45", 3, 6, 4, 4, false},
+  {"45", 4, 4, 3, 4, false}, {"45", 3, 4, 3, -6, false},
+  {"47", 6, -6, 6, 17, false}, {"47", 6, 17, 7, 17, false}, {"47", 7, 17, 9, 17, true}, {"47", 7, 17, 7, -6, false},
+  {"57", 10, -6, 10, 0, false}, {"57", 10, 0, 11.5f, 0, false}, {"57", 11, 5, 11, -6, false},
+  {"57", 11.5f, 0, 11, 3, true}, {"57", 11, 3, 11, 5, true}, {"57", 11, 5, 10.5f, 6, true}, {"57", 10.5f, 6, 10.5f, 9, true}, {"57", 10.5f, 9, 10, 10, true},
+  {"57", 10, 10, 10, 17, false}, {"57", 10, 17, 12, 17, false}, {"57", 12, 17, 12, 11, false}, {"57", 12, 11, 10, 11, false},
+  {"63", 0, 17, 13, 17, true},
+  {"64", 0, 0, 13, 0, true}, {"64", 13, 0, 13, 4, true},
+  {"79", 0, 11, 13, 11, true},
 };
-inline bool twoWayAt(uint8_t slot, int lamp) {
+// Is this lamp on the route's printed line? With twoWayOnly, only on a stretch where it runs both ways.
+inline bool onRoute(uint8_t slot, int lamp, bool twoWayOnly = false) {
   if (slot >= NUM_SLOTS || lamp < 0) return false;
   float c = STREET_LAMPS[lamp].col, r = STREET_LAMPS[lamp].row;
-  for (const TwoWay& w : TWO_WAY) {
-    if (std::string(w.route) != SLOT_ROUTE[slot]) continue;
+  for (const Stretch& w : ROUTE_PATH) {
+    if ((twoWayOnly && !w.twoWay) || std::string(w.route) != SLOT_ROUTE[slot]) continue;
     float vc = w.c1 - w.c0, vr = w.r1 - w.r0, t = ((c - w.c0) * vc + (r - w.r0) * vr) / (vc * vc + vr * vr);
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     float dc = c - (w.c0 + t * vc), dr = r - (w.r0 + t * vr);
     if (dc * dc + dr * dr < 0.3f * 0.3f) return true;
   }
   return false;
+}
+inline bool twoWayAt(uint8_t slot, int lamp) { return onRoute(slot, lamp, true); }
+inline int lampExactly(float c, float r) {
+  for (int i = 0; i < NUM_STREET; i++)
+    if (std::fabs(STREET_LAMPS[i].col - c) < 0.1f && std::fabs(STREET_LAMPS[i].row - r) < 0.1f) return i;
+  return -1;
 }
 
 constexpr float LEAD_REACH = 3.5f;   // blocks; how far ahead of a bus its dim lamp may be
@@ -146,36 +160,41 @@ class Tracker {
         else s.tail = lamp >= 0 ? lampBehind(lamp, v.heading ? v.heading : v.dir) : -1;               // first sighting: infer from heading
         s.lamp = lamp;
       }
-      // The lamp ahead: SEPTA's next stop when it is a corner on the board, otherwise one corner on in the way the bus points.
+      // The lamp ahead is always the very next corner along the bus's own route. SEPTA's next stop only says which
+      // way that is (it can be two corners on, round a turn, or on a detour a stop the bus is skipping), and where
+      // it says nothing believable the way the bus points decides.
       char way = v.heading ? v.heading : v.dir;
-      // A next stop more than a few blocks from the bus is not believed: on a detour SEPTA keeps naming the
-      // regular stop the bus is skipping, which would leave a lone lamp lit far from any bus.
-      bool nextOk = v.nextLamp >= 0 && v.nextLamp != lamp;
+      float wc = way == 'E' ? 1 : way == 'W' ? -1 : 0, wr = way == 'S' ? 1 : way == 'N' ? -1 : 0;
+      bool nextOk = v.nextLamp >= 0 && v.nextLamp != lamp && onRoute(slot, v.nextLamp);
       if (nextOk) {
         float dc = STREET_LAMPS[v.nextLamp].col - v.pos.c, dr = STREET_LAMPS[v.nextLamp].row - v.pos.r;
-        nextOk = dc * dc + dr * dr <= LEAD_REACH * LEAD_REACH;
+        nextOk = dc * dc + dr * dr <= LEAD_REACH * LEAD_REACH && (!way || dc * wc + dr * wr > -0.6f);   // near, and not behind the bus
       }
-      if (nextOk && way) {                       // SEPTA sometimes still names a stop the bus has passed: it must not be behind the bus
-        float dc = STREET_LAMPS[v.nextLamp].col - v.pos.c, dr = STREET_LAMPS[v.nextLamp].row - v.pos.r;
-        float along = way == 'S' ? dr : way == 'N' ? -dr : way == 'E' ? dc : -dc;
-        nextOk = along > -0.6f;
-      }
-      if (nextOk && lamp >= 0) {                 // a bus on the map: the stop must be further along its own street, or the next corner
-        float dc = STREET_LAMPS[v.nextLamp].col - STREET_LAMPS[lamp].col, dr = STREET_LAMPS[v.nextLamp].row - STREET_LAMPS[lamp].row;
-        nextOk = dc == 0 || dr == 0 || dc * dc + dr * dr <= 1.6f * 1.6f;
-      }
-      // A bus with no lamp of its own shows a lamp ahead only where it is about to appear: at the map edge it is
-      // about to cross, or at the stop where it rejoins its route after a detour along a street with no lamps.
-      bool entering = false;
-      if (lamp < 0 && nextOk) {
+      s.lead = -1;
+      if (lamp >= 0) {
+        if (onRoute(slot, lamp, twoWayOnly)) {
+          float tc = wc, tr = wr;                  // the way to look: towards the next stop, else straight on
+          if (nextOk) { tc = STREET_LAMPS[v.nextLamp].col - STREET_LAMPS[lamp].col; tr = STREET_LAMPS[v.nextLamp].row - STREET_LAMPS[lamp].row; }
+          float tl = std::sqrt(tc * tc + tr * tr), best = 0.5f;
+          for (int j = 0; tl > 0 && j < NUM_STREET; j++) {
+            if (j == lamp || !near(lamp, j) || !onRoute(slot, j)) continue;
+            float dc = STREET_LAMPS[j].col - STREET_LAMPS[lamp].col, dr = STREET_LAMPS[j].row - STREET_LAMPS[lamp].row;
+            float len = std::sqrt(dc * dc + dr * dr), score = (dc * tc + dr * tr) / (len * tl) - 0.1f * len;   // best aligned, nearer first
+            if (score > best) { best = score; s.lead = j; }
+          }
+        }
+      } else if (nextOk) {
+        // A bus with no lamp of its own shows a lamp ahead only where it is about to appear: on the edge of the map it
+        // is about to cross, or at the stop where it rejoins its route after a detour along a street with no lamps.
         float sc = STREET_LAMPS[v.nextLamp].col, sr = STREET_LAMPS[v.nextLamp].row, last = FIRST_ROW + NUM_ROWS - 1;
-        bool inside = v.pos.c >= -0.5f && v.pos.c <= 13.5f && v.pos.r >= FIRST_ROW - 0.5f && v.pos.r <= last + 0.5f;
-        entering = inside ||                       // detoured onto a street with no lamps, about to rejoin its route
-                   (v.pos.c < -0.5f && sc <= 1) || (v.pos.c > 13.5f && sc >= 12) ||
-                   (v.pos.r < FIRST_ROW - 0.5f && sr <= FIRST_ROW + 1) || (v.pos.r > last + 0.5f && sr >= last - 1);
+        int edge = -1;
+        if (v.pos.c >= -0.5f && v.pos.c <= 13.5f && v.pos.r >= FIRST_ROW - 0.5f && v.pos.r <= last + 0.5f) edge = v.nextLamp;
+        else if (v.pos.c < -0.5f && sc <= 1) edge = lampExactly(0, sr);
+        else if (v.pos.c > 13.5f && sc >= 12) edge = lampExactly(13, sr);
+        else if (v.pos.r < FIRST_ROW - 0.5f && sr <= FIRST_ROW + 1) edge = lampExactly(sc, FIRST_ROW);
+        else if (v.pos.r > last + 0.5f && sr >= last - 1) edge = lampExactly(sc, last);
+        s.lead = edge >= 0 && onRoute(slot, edge) ? edge : -1;
       }
-      if (lamp >= 0) s.lead = twoWayOnly && !twoWayAt(slot, lamp) ? -1 : nextOk ? v.nextLamp : lampAhead(lamp, way);
-      else s.lead = entering ? v.nextLamp : -1;
       s.slot = slot; s.lastMs = nowMs;
     }
     for (auto it = seen_.begin(); it != seen_.end();)

@@ -20,7 +20,7 @@ lines = []
 for route in [r["id"] for r in config["routes"]]:
     data = get(f"https://www3.septa.org/api/TransitView/index.php?route={route}")
     for b in (data.get("bus", []) if isinstance(data, dict) else []):      # SEPTA sends [] when a route has no buses out
-        lines.append("\t".join(["BUS", route, b.get("Direction", ""), str(b["lng"]), str(b["lat"]), clean(b.get("next_stop_name"))]))
+        lines.append("\t".join(["BUS", route, b.get("Direction", ""), str(b["lng"]), str(b["lat"]), clean(b.get("next_stop_name")), str(b.get("heading") or "")]))
     try: notices = get(f"https://www3.septa.org/api/BusDetours/index.php?route={route}")
     except urllib.error.HTTPError as e:
         notices = []; print(f"(SEPTA's detour feed does not know route {route}: HTTP {e.code}; its detour lamp stays off)")

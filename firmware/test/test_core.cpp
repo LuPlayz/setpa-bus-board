@@ -168,8 +168,8 @@ int main() {
     Vehicle f{"f", 2, 'E', {2, 7}}; f.nextLamp = cornerToLamp("Morris St & 3rd St");       // on the map, but the named stop is 9 blocks on
     t.update(2, {f}, 5000);
     CHECK(t.leadOf("f") == lampAt(3, 7), "an unbelievable next stop falls back to one corner ahead");
-    Vehicle p{"p", 2, 'S', {6, 0}}; p.heading = 'S'; p.nextLamp = cornerToLamp("8th St & Catharine St");   // SEPTA names a stop the bus already passed
-    Tracker t3; t3.update(2, {p}, 1000);
+    Vehicle p{"p", 5, 'S', {6, 0}}; p.heading = 'S'; p.nextLamp = cornerToLamp("8th St & Catharine St");   // SEPTA names a stop the bus already passed
+    Tracker t3; t3.update(5, {p}, 1000);
     CHECK(cornerToLamp("8th St & Catharine St") >= 0 && t3.lampOf("p") >= 0 && t3.leadOf("p") == cornerToLamp("8th St & Ellsworth St"), "a stop behind the bus is not believed");
     { Tracker w; w.twoWayOnly = true;
       Vehicle a{"a", 5, 'S', {6, 3}}, b{"b", 0, 'S', {0, 3}}, c{"c", 6, 'N', {10.5f, 7}}, d{"d", 6, 'S', {10, -3}}, e{"e", 8, 'W', {5, 0}};
@@ -180,12 +180,22 @@ int main() {
       CHECK(w.lampOf("d") >= 0 && w.leadOf("d") == -1, "57 on 3rd St is one-way: solid lamp only");
       CHECK(w.leadOf("e") == lampAt(4, 0), "64 on Washington runs both ways: lamp ahead shown");
     }
+    { Tracker w;                                   // the lamp ahead stays on the bus's own route, one corner on
+      Vehicle a{"a", 6, 'S', {10, 11}}; a.heading = 'E';                                          // 57 crossing Snyder, pointing along it
+      Vehicle b{"b", 4, 'S', {2, 3}}; b.heading = 'S'; b.nextLamp = cornerToLamp("12th St & Dickinson St");   // 45, stop two corners on
+      Vehicle c{"c", 4, 'S', {2, -8}}; c.heading = 'S'; c.nextLamp = cornerToLamp("12th St & Bainbridge St"); // 45 still north of South St
+      w.update(6, {a}, 1000); w.update(4, {b, c}, 1000);
+      CHECK(w.leadOf("a") == -1 || onRoute(6, w.leadOf("a")), "57 never blinks a lamp on the 79's street");
+      CHECK(w.leadOf("a") != lampAt(11, 11) || onRoute(6, lampAt(11, 11)), "57 at Snyder stays on its own line");
+      CHECK(w.leadOf("b") == lampAt(2, 4), "a stop two corners on still blinks the very next corner");
+      CHECK(w.lampOf("c") == -1 && w.leadOf("c") == lampAt(2, -6), "a bus about to enter blinks the lamp on the edge itself");
+    }
     Vehicle g{"g", 2, 'E', {7, 9}}; g.nextLamp = cornerToLamp("Morris St & 5th St");     // detoured onto another street, two blocks from its stop
     t.update(2, {g}, 6000);
     CHECK(t.lampOf("g") == lampAt(7, 9) && t.leadOf("g") != lampAt(9, 7), "a detoured bus does not light a lamp back on its regular street");
     Vehicle h{"h", 2, 'N', {10.4f, 9.0f}}; h.nextLamp = cornerToLamp("Morris St & Moyamensing Av");   // a real case: route 29 running up Moyamensing
     t.update(2, {h}, 7000);
-    CHECK(t.lampOf("h") == lampAt(10.5f, 9) && t.leadOf("h") == lampAt(10.5f, 7), "a stop further along the bus's own street is believed");
+    CHECK(t.lampOf("h") == lampAt(10.5f, 9) && t.leadOf("h") == -1, "a bus off its own route is a solid lamp only");
   }
 
   CHECK(dirLetter("NorthBound") == 'N' && dirLetter("westbound") == 'W' && dirLetter("") == 0 && dirLetter(nullptr) == 0, "direction letters");

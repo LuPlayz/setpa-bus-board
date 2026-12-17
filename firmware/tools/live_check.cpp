@@ -22,21 +22,39 @@ int main() {
   int on = 0, off = 0;
   std::puts("BUS LAMPS");
   std::vector<std::string> detours;
-  while (std::getline(std::cin, line)) {
-    auto f = split(line); f.resize(6);
+  auto name = [&](int lamp) {
+    float c = STREET_LAMPS[lamp].col, r = STREET_LAMPS[lamp].row;
+    return std::string(c == 10.5f || c == 11.5f ? "Moyamensing" : COLS[int(c)]) + " & " + ROW_FIT[int(r) - FIRST_ROW].name;
+  };
+  std::vector<std::string> all;
+  while (std::getline(std::cin, line)) all.push_back(line);
+  for (int pass = 0; pass < 2; pass++) {          // once as the board ships (blink on two-way streets only), once blinking everywhere
+   if (pass) { std::puts("\nWITH lead_two_way_only OFF, lamps ahead would be:"); }
+   int n = 0;
+   for (const std::string& row : all) {
+    auto f = split(row); f.resize(7);
     if (f[0] == "DET") {
+      if (pass) continue;
       bool lit = !isStopNotice(f[4].c_str()) && (locationOnBoard(f[2].c_str()) || locationOnBoard(f[3].c_str()));
       detours.push_back(std::string(lit ? "  LAMP ON   " : "  ignored   ") + "route " + f[1] + ": " + f[2] + " -> " + f[3]);
       continue;
     }
-    Vehicle v; v.id = std::to_string(on + off); v.slot = 0; v.dir = dirLetter(f[2].c_str());
+    Vehicle v; v.id = std::to_string(n++); v.slot = 0; v.dir = dirLetter(f[2].c_str());
+    for (int k = 0; k < NUM_SLOTS; k++) if (f[1] == SLOT_ROUTE[k]) v.slot = k;
     v.pos = busToGrid(std::stod(f[3]), std::stod(f[4]), f[1], v.dir, zones);
-    int lamp = snapToLamp(v.pos);
-    if (lamp < 0) { off++; continue; }
-    on++;
-    float c = STREET_LAMPS[lamp].col, r = STREET_LAMPS[lamp].row;
-    std::printf("  route %-3s %-10s -> %s & %s   (SEPTA next stop: %s)\n", f[1].c_str(), f[2].c_str(),
-                c == 10.5f ? "Moyamensing" : COLS[int(c)], ROW_FIT[int(r) - FIRST_ROW].name, f[5].c_str());
+    if (!f[6].empty()) v.heading = headingLetter(std::stof(f[6]));
+    v.nextLamp = cornerToLamp(f[5].c_str());
+    Tracker t; t.twoWayOnly = !pass; t.update(v.slot, {v}, 1000);
+    int lamp = t.lampOf(v.id), lead = t.leadOf(v.id);
+    if (pass) {
+      if (lead >= 0) std::printf("  route %-3s %-24s -> %s\n", f[1].c_str(), lamp >= 0 ? name(lamp).c_str() : "(no bus lamp)", name(lead).c_str());
+      continue;
+    }
+    if (lamp < 0 && lead < 0) { off++; continue; }
+    if (lamp >= 0) on++; else off++;
+    std::printf("  route %-3s %-10s -> %-24s blink: %-24s (SEPTA next stop: %s)\n", f[1].c_str(), f[2].c_str(),
+                lamp >= 0 ? name(lamp).c_str() : "(NO BUS LAMP)", lead >= 0 ? name(lead).c_str() : "-", f[5].c_str());
+   }
   }
   std::printf("  %d buses on the board, %d elsewhere on their routes\n", on, off);
   std::puts("\nDETOUR NOTICES");
