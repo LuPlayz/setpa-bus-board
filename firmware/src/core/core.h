@@ -134,7 +134,14 @@ class Tracker {
         float dc = STREET_LAMPS[v.nextLamp].col - STREET_LAMPS[lamp].col, dr = STREET_LAMPS[v.nextLamp].row - STREET_LAMPS[lamp].row;
         nextOk = dc == 0 || dr == 0 || dc * dc + dr * dr <= 1.6f * 1.6f;
       }
-      s.lead = lamp < 0 ? -1 : nextOk ? v.nextLamp : lampAhead(lamp, way);   // no bus lamp, no lamp ahead: a lone lamp reads as a mistake
+      // A bus outside the map shows a lamp ahead only at the edge it is about to cross; anywhere else a lone lamp reads as a mistake.
+      bool entering = false;
+      if (lamp < 0 && nextOk) {
+        float sc = STREET_LAMPS[v.nextLamp].col, sr = STREET_LAMPS[v.nextLamp].row, last = FIRST_ROW + NUM_ROWS - 1;
+        entering = (v.pos.c < -0.5f && sc <= 1) || (v.pos.c > 13.5f && sc >= 12) ||
+                   (v.pos.r < FIRST_ROW - 0.5f && sr <= FIRST_ROW + 1) || (v.pos.r > last + 0.5f && sr >= last - 1);
+      }
+      s.lead = lamp < 0 ? (entering ? v.nextLamp : -1) : nextOk ? v.nextLamp : lampAhead(lamp, way);
       s.slot = slot; s.lastMs = nowMs;
     }
     for (auto it = seen_.begin(); it != seen_.end();)
