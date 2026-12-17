@@ -8,6 +8,8 @@
  "max_hop_in": 3.0,
  "hidden_before": [
   0,
+  0,
+  0,
   92,
   124,
   124,
