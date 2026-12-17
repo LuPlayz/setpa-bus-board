@@ -162,6 +162,12 @@ int main() {
     Vehicle f{"f", 2, 'E', {2, 7}}; f.nextLamp = cornerToLamp("Morris St & 3rd St");       // on the map, but the named stop is 9 blocks on
     t.update(2, {f}, 5000);
     CHECK(t.leadOf("f") == lampAt(3, 7), "an unbelievable next stop falls back to one corner ahead");
+    Vehicle g{"g", 2, 'E', {7, 9}}; g.nextLamp = cornerToLamp("Morris St & 5th St");     // detoured onto another street, two blocks from its stop
+    t.update(2, {g}, 6000);
+    CHECK(t.lampOf("g") == lampAt(7, 9) && t.leadOf("g") != lampAt(9, 7), "a detoured bus does not light a lamp back on its regular street");
+    Vehicle h{"h", 2, 'N', {10.4f, 9.0f}}; h.nextLamp = cornerToLamp("Morris St & Moyamensing Av");   // a real case: route 29 running up Moyamensing
+    t.update(2, {h}, 7000);
+    CHECK(t.lampOf("h") == lampAt(10.5f, 9) && t.leadOf("h") == lampAt(10.5f, 7), "a stop further along the bus's own street is believed");
   }
 
   CHECK(dirLetter("NorthBound") == 'N' && dirLetter("westbound") == 'W' && dirLetter("") == 0 && dirLetter(nullptr) == 0, "direction letters");

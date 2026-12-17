@@ -130,6 +130,10 @@ class Tracker {
         float dc = STREET_LAMPS[v.nextLamp].col - v.pos.c, dr = STREET_LAMPS[v.nextLamp].row - v.pos.r;
         nextOk = dc * dc + dr * dr <= LEAD_REACH * LEAD_REACH;
       }
+      if (nextOk && lamp >= 0) {                 // a bus on the map: the stop must be further along its own street, or the next corner
+        float dc = STREET_LAMPS[v.nextLamp].col - STREET_LAMPS[lamp].col, dr = STREET_LAMPS[v.nextLamp].row - STREET_LAMPS[lamp].row;
+        nextOk = dc == 0 || dr == 0 || dc * dc + dr * dr <= 1.6f * 1.6f;
+      }
       s.lead = nextOk ? v.nextLamp : (lamp >= 0 ? lampAhead(lamp, way) : -1);
       s.slot = slot; s.lastMs = nowMs;
     }

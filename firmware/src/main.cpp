@@ -316,7 +316,10 @@ static void render() {
   } else {
     board::Color street[NUM_STREET];
     uint8_t dim = cfg.tailLevel;
-    if (cfg.dimPulse) dim = scale8(cfg.tailLevel, sin8(now / 16));         // one slow breath about every four seconds
+    if (cfg.dimPulse) {                          // one slow breath about every four seconds, from a tenth of the level up to all of it
+      uint8_t low = max(1, cfg.tailLevel / 10);
+      dim = low + scale8(cfg.tailLevel - low, sin8(now / 16));
+    }
     tracker.render(cfg.color, 255, dim, now, street, cfg.dimAhead);
     for (int i = 0; i < NUM_STREET; i++) setLamp(board::STREET_LAMPS[i].led, street[i]);
     for (int s = 0; s < NUM_SLOTS; s++)          // key: a route's lamp is lit only while it is on detour
