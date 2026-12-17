@@ -57,6 +57,7 @@ static uint8_t failCount[NUM_SLOTS] = {};
 static uint32_t lastOkMs = 0, lastRenderMs = 0, testUntilMs = 0, tick = 0;
 static bool everOk = false;
 static String lastError = "";
+static String startNote = "";                   // why the board last started: power on, crash, or its own restart and the reason
 static uint32_t lastErrorMs = 0, okCount = 0, errCount = 0, errRun = 0, restarts = 0, cfgGen = 0, wifiDownSince = 0;
 static volatile bool updateCheckNow = false, updating = false;
 static uint32_t lastUpdateCheckMs = 0;
@@ -365,6 +366,7 @@ static void handleRoot() {
     if (lastError.length()) h += "<tr><td>Last problem</td><td>" + htmlEscape(lastError) + ", " + ago(now - lastErrorMs) + " ago</td></tr>";
     h += "<tr class=dim><td>Software</td><td>version " + String(FW_VERSION) + ", " + htmlEscape(updateNote) + "</td></tr>";
     h += "<tr class=dim><td>Requests to SEPTA</td><td>" + String(okCount) + " worked, " + String(errCount) + " failed (" + String(errRun) + " in a row)</td></tr>";
+    h += "<tr class=dim><td>Last start</td><td>" + htmlEscape(startNote) + "</td></tr>";
     h += "<tr class=dim><td>Running for</td><td>" + ago(now) + "</td></tr>";
     h += "<tr class=dim><td>Wi-Fi signal</td><td>" + String(WiFi.RSSI()) + " dBm</td></tr>";
     h += "<tr class=dim><td>Free memory</td><td>" + String(ESP.getFreeHeap() / 1024) + " KB (lowest " + String(ESP.getMinFreeHeap() / 1024) + " KB)</td></tr>";
@@ -405,6 +407,14 @@ void setup() {
   FastLED.setDither(DISABLE_DITHER);             // dithering flickers each colour channel separately; on dim lamps that reads as blinking hues
   LittleFS.begin(true);
   migrateSavedConfig();
+  {                                              // why did we start? the chip's own reason, plus the note left before a deliberate restart
+    esp_reset_reason_t r = esp_reset_reason();
+    startNote = r == ESP_RST_POWERON ? "power on" : r == ESP_RST_BROWNOUT ? "power dipped too low (brownout)" : r == ESP_RST_PANIC ? "software crash" :
+                r == ESP_RST_SW ? "restarted itself" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "watchdog: the software hung" : "other (" + String(int(r)) + ")";
+    File f = LittleFS.open("/restart.txt", "r");
+    if (f) { String why = f.readString(); f.close(); if (r == ESP_RST_SW && why.length()) startNote += ": " + why; }
+    LittleFS.remove("/restart.txt");
+  }
   String error;
   if (!applyConfig(readConfigFile(), error)) applyConfig(String(DEFAULT_CONFIG), error);
   FastLED.setBrightness(255);
@@ -461,6 +471,13 @@ void loop() {
   uint32_t quietSince;
   { Guard g; quietSince = everOk ? lastOkMs : 0; }
   bool septaQuiet = up && now > quietSince && now - quietSince > 90000u && now > 90000u;
-  if (wifiLost || septaQuiet) { delay(200); ESP.restart(); }
+  if (wifiLost || septaQuiet) {                   // leave a note for the status page: why, and the last thing that went wrong
+    String why = wifiLost ? "Wi-Fi was gone for 3 minutes" : "no answer from SEPTA for 90 seconds";
+    { Guard g; why += ". Last problem: " + (lastError.length() ? lastError : String("none recorded")); }
+    why += ". Wi-Fi signal " + String(WiFi.RSSI()) + " dBm, free memory " + String(ESP.getFreeHeap() / 1024) + " KB (lowest " + String(ESP.getMinFreeHeap() / 1024) + " KB), after running " + String(now / 60000) + " min";
+    File f = LittleFS.open("/restart.txt", "w");
+    if (f) { f.print(why); f.close(); }
+    delay(200); ESP.restart();
+  }
   delay(2);
 }
