@@ -35,7 +35,7 @@ static const board::Color AMBER = {255, 100, 0};
 static const char* UPDATE_BASE = "https://raw.githubusercontent.com/LuPlayz/setpa-bus-board/main/firmware/release/";
 
 struct Config {
-  uint8_t brightness = 140, tailLevel = 28, leadPeak = 128;
+  uint8_t brightness = 140, tailLevel = 28, leadPeak = 90, leadLow = 15;
   uint16_t fetchSeconds = 30;
   bool autoUpdate = true;                        // install new software from UPDATE_BASE by itself
   bool dimPulse = true;                          // the dim lamp breathes from off up to tail_level, so it cannot be mistaken for a bus
@@ -84,7 +84,8 @@ static bool applyConfig(const String& json, String& error) {
   Config c;
   c.brightness = doc["brightness"] | 140;
   c.tailLevel = doc["tail_level"] | 28;
-  c.leadPeak = doc["lead_peak"] | 128;
+  c.leadPeak = doc["lead_peak"] | 90;
+  c.leadLow = doc["lead_low"] | 15;
   c.fetchSeconds = max(2 * NUM_SLOTS, int(doc["fetch_seconds"] | 30));   // at most one request to SEPTA every 2 seconds
   c.autoUpdate = doc["auto_update"] | true;
   c.dimPulse = doc["dim_pulse"] | true;
@@ -319,10 +320,11 @@ static void render() {
   } else {
     board::Color street[NUM_STREET];
     uint8_t dim = scale8(cfg.brightness, cfg.tailLevel);
-    if (cfg.dimPulse) {                          // one slow breath every four seconds, between a tenth of a bus lamp and lead_peak
-      uint16_t low = max(4, cfg.brightness / 10), high = max<uint16_t>(low, scale8(cfg.brightness, cfg.leadPeak));
-      uint32_t t = now % 4096; if (t > 2047) t = 4095 - t;
-      dim = low + (high - low) * t / 2047;
+    if (cfg.dimPulse) {                          // every four seconds: rest at lead_low, then one swell up to lead_peak and back
+      uint16_t low = max<uint16_t>(4, scale8(cfg.brightness, cfg.leadLow)), high = max<uint16_t>(low, scale8(cfg.brightness, cfg.leadPeak));
+      uint32_t t = now % 4096;
+      t = t < 1696 ? 0 : t < 2896 ? t - 1696 : 4096 - t;      // 0..1200
+      dim = low + (high - low) * t / 1200;
     }
     tracker.render(cfg.color, cfg.brightness, dim, now, street, cfg.dimAhead);
     for (int i = 0; i < NUM_STREET; i++) setRaw(board::STREET_LAMPS[i].led, street[i]);

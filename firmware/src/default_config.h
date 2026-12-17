@@ -5,7 +5,8 @@
 static const char DEFAULT_CONFIG[] = R"json({
   "brightness": 140,
   "tail_level": 24,
-  "lead_peak": 128,
+  "lead_low": 15,
+  "lead_peak": 90,
   "fetch_seconds": 30,
   "dim_lamp": "ahead",
   "dim_pulse": true,

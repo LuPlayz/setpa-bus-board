@@ -67,7 +67,7 @@ Everything is on the settings page as one block of settings:
 - `zones`: corrections for streets that position alone cannot tell apart
   (Washington vs Ellsworth, Moyamensing vs 3rd and 4th).
 - `brightness`, `tail_level`, `fetch_seconds` (20 or more).
-- `lead_peak` (0–255): how bright the breathing lamp ahead of a bus gets, as a share of a bus lamp. It never drops below a tenth of a bus lamp.
+- `lead_low`, `lead_peak` (0–255, as a share of a bus lamp): the lamp ahead of a bus rests at `lead_low` and swells to `lead_peak` once every four seconds.
 
 ## Updates over Wi-Fi
 
