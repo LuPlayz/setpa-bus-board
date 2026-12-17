@@ -157,7 +157,7 @@ int main() {
     CHECK(t.lampOf("c") == -1 && t.leadOf("c") == lampAt(0, 7), "a bus about to enter shows its lamp ahead at the edge");
     Vehicle c2{"c2", 2, 'E', {5.5f, 8.5f}}; c2.nextLamp = cornerToLamp("Morris St & 5th St");   // inside the map but on no lamp street
     Tracker t2; t2.update(2, {c2}, 3000);
-    if (t2.lampOf("c2") == -1) CHECK(t2.leadOf("c2") == -1, "no lone lamp in the middle of the map");
+    if (t2.lampOf("c2") == -1) CHECK(t2.leadOf("c2") == cornerToLamp("Morris St & 5th St"), "a detoured bus about to rejoin its route shows the lamp ahead");
     Vehicle c3{"c3", 2, 'E', {-2, 7}}; c3.nextLamp = cornerToLamp("Morris St & 11th St");     // outside, but the stop is not at the edge
     t2.update(2, {c3}, 3500);
     CHECK(t2.leadOf("c3") == -1, "a bus outside the map only lights a lamp at the edge");
