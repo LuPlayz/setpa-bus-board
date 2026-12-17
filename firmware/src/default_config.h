@@ -12,6 +12,7 @@ static const char DEFAULT_CONFIG[] = R"json({
   "dim_pulse": true,
   "lead_two_way_only": false,
   "auto_update": true,
+  "led_driver": "auto",
   "layout_rev": 3,
   "hidden_before": [0, 0, 0, 92, 124, 124, 191, 195, 211, 211, 211, 212, 213, 214, 215, 217, 218, 219, 220],
   "routes": [

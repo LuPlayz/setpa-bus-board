@@ -37,6 +37,7 @@ static const char* UPDATE_BASE = "https://raw.githubusercontent.com/LuPlayz/setp
 struct Config {
   uint8_t brightness = 140, tailLevel = 28, blinkLevel = 150;
   uint16_t blinkMs = 1000;
+  String ledDriver = "auto";                      // which of the lamp library's signal drivers to use: auto, rmt, spi or i2s
   uint16_t fetchSeconds = 30;
   bool autoUpdate = true;                        // install new software from UPDATE_BASE by itself
   bool dimPulse = true;                          // the dim lamp breathes from off up to tail_level, so it cannot be mistaken for a bus
@@ -91,6 +92,7 @@ static bool applyConfig(const String& json, String& error) {
   c.fetchSeconds = max(2 * NUM_SLOTS, int(doc["fetch_seconds"] | 30));   // at most one request to SEPTA every 2 seconds
   c.autoUpdate = doc["auto_update"] | true;
   c.dimPulse = doc["dim_pulse"] | true;
+  c.ledDriver = String(doc["led_driver"] | "auto"); c.ledDriver.toLowerCase();
   tracker.twoWayOnly = doc["lead_two_way_only"] | false;
   c.dimAhead = strcmp(doc["dim_lamp"] | "ahead", "behind") != 0;
   // Each route's detour lamp sits beside its printed number in the key, so routes go by number, not by order.
@@ -300,6 +302,21 @@ static void fetchTask(void*) {
 
 // ---------- lamps ----------
 
+static String driverApplied = "", driverNote = "";
+// Use the signal driver the settings ask for. "auto" leaves the library's own choice alone.
+static void applyLedDriver() {
+  String want; { Guard g; want = cfg.ledDriver; }
+  if (want == driverApplied) return;
+  driverApplied = want;
+  bool ok = true;
+  if (want == "rmt") ok = FastLED.setExclusiveDriver(fl::Bus::RMT);
+  else if (want == "spi") ok = FastLED.setExclusiveDriver(fl::Bus::SPI);
+  else if (want == "i2s") ok = FastLED.setExclusiveDriver(fl::Bus::FLEX_IO);
+  else if (want != "auto") ok = false;
+  driverNote = want + (ok ? "" : " (not available: left as it was)");
+}
+
+
 static CRGB crgb(board::Color c) { return CRGB(c.r, c.g, c.b); }
 // Brightness is applied here, once, rather than by FastLED on top: two rounds of scaling made dim colours drift.
 static void setRaw(uint16_t lamp, board::Color c) { leds[physical[lamp]] = crgb(c); }
@@ -400,6 +417,11 @@ static void handleRoot() {
     h += "<tr class=dim><td>Software</td><td>version " + String(FW_VERSION) + ", " + htmlEscape(updateNote) + "</td></tr>";
     h += "<tr class=dim><td>Requests to SEPTA</td><td>" + String(okCount) + " worked, " + String(errCount) + " failed (" + String(errRun) + " in a row)</td></tr>";
     h += "<tr class=dim><td>Last start</td><td>" + htmlEscape(startNote) + "</td></tr>";
+    {
+      String d = "setting: " + driverNote + "; available:";
+      for (const auto& info : FastLED.getDriverInfos()) d += " " + String(info.name.c_str()) + " (priority " + String(info.priority) + (info.enabled ? ", on)" : ", off)");
+      h += "<tr class=dim><td>Lamp signal driver</td><td>" + htmlEscape(d) + "</td></tr>";
+    }
     h += "<tr class=dim><td>Running for</td><td>" + ago(now) + "</td></tr>";
     h += "<tr class=dim><td>Wi-Fi signal</td><td>" + String(WiFi.RSSI()) + " dBm</td></tr>";
     h += "<tr class=dim><td>Free memory</td><td>" + String(ESP.getFreeHeap() / 1024) + " KB (lowest " + String(ESP.getMinFreeHeap() / 1024) + " KB)</td></tr>";
@@ -494,6 +516,7 @@ void loop() {
   if (now - lastRenderMs >= 40) {                // 25 times a second, so the breathing lamps move smoothly
     lastRenderMs = now;
     render();
+    applyLedDriver();
     FastLED.setBrightness(255);
     FastLED.show();
   }
