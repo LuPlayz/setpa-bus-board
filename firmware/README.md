@@ -67,7 +67,7 @@ Everything is on the settings page as one block of settings:
 - `zones`: corrections for streets that position alone cannot tell apart
   (Washington vs Ellsworth, Moyamensing vs 3rd and 4th).
 - `brightness`, `tail_level`, `fetch_seconds` (20 or more).
-- `lead_low`, `lead_peak` (0–255, as a share of a bus lamp): the lamp ahead of a bus rests at `lead_low` and swells to `lead_peak` once every four seconds.
+- `blink_level` (0–255, as a share of a bus lamp) and `blink_ms`: the lamp ahead of a bus blinks on for `blink_ms` and off for `blink_ms`. `"dim_pulse": false` keeps it steady at `tail_level` instead.
 
 ## Updates over Wi-Fi
 

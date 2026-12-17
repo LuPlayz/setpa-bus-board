@@ -35,7 +35,8 @@ static const board::Color AMBER = {255, 100, 0};
 static const char* UPDATE_BASE = "https://raw.githubusercontent.com/LuPlayz/setpa-bus-board/main/firmware/release/";
 
 struct Config {
-  uint8_t brightness = 140, tailLevel = 28, leadPeak = 90, leadLow = 15;
+  uint8_t brightness = 140, tailLevel = 28, blinkLevel = 150;
+  uint16_t blinkMs = 1000;
   uint16_t fetchSeconds = 30;
   bool autoUpdate = true;                        // install new software from UPDATE_BASE by itself
   bool dimPulse = true;                          // the dim lamp breathes from off up to tail_level, so it cannot be mistaken for a bus
@@ -84,8 +85,8 @@ static bool applyConfig(const String& json, String& error) {
   Config c;
   c.brightness = doc["brightness"] | 140;
   c.tailLevel = doc["tail_level"] | 28;
-  c.leadPeak = doc["lead_peak"] | 90;
-  c.leadLow = doc["lead_low"] | 15;
+  c.blinkLevel = doc["blink_level"] | 150;
+  c.blinkMs = max(200, doc["blink_ms"] | 1000);
   c.fetchSeconds = max(2 * NUM_SLOTS, int(doc["fetch_seconds"] | 30));   // at most one request to SEPTA every 2 seconds
   c.autoUpdate = doc["auto_update"] | true;
   c.dimPulse = doc["dim_pulse"] | true;
@@ -320,12 +321,8 @@ static void render() {
   } else {
     board::Color street[NUM_STREET];
     uint8_t dim = scale8(cfg.brightness, cfg.tailLevel);
-    if (cfg.dimPulse) {                          // every four seconds: rest at lead_low, then one swell up to lead_peak and back
-      uint16_t low = max<uint16_t>(4, scale8(cfg.brightness, cfg.leadLow)), high = max<uint16_t>(low, scale8(cfg.brightness, cfg.leadPeak));
-      uint32_t t = now % 4096;
-      t = t < 1696 ? 0 : t < 2896 ? t - 1696 : 4096 - t;      // 0..1200
-      dim = low + (high - low) * t / 1200;
-    }
+    if (cfg.dimPulse)                            // a slow steady blink: on for blink_ms, off for blink_ms
+      dim = (now / cfg.blinkMs) % 2 ? 0 : scale8(cfg.brightness, cfg.blinkLevel);
     tracker.render(cfg.color, cfg.brightness, dim, now, street, cfg.dimAhead);
     for (int i = 0; i < NUM_STREET; i++) setRaw(board::STREET_LAMPS[i].led, street[i]);
     for (int s = 0; s < NUM_SLOTS; s++)          // key: a route's lamp is lit only while it is on detour
