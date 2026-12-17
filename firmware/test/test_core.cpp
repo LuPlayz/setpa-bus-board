@@ -195,7 +195,7 @@ int main() {
     CHECK(t.lampOf("g") == lampAt(7, 9) && t.leadOf("g") != lampAt(9, 7), "a detoured bus does not light a lamp back on its regular street");
     Vehicle h{"h", 2, 'N', {10.4f, 9.0f}}; h.nextLamp = cornerToLamp("Morris St & Moyamensing Av");   // a real case: route 29 running up Moyamensing
     t.update(2, {h}, 7000);
-    CHECK(t.lampOf("h") == lampAt(10.5f, 9) && t.leadOf("h") == -1, "a bus off its own route is a solid lamp only");
+    CHECK(t.lampOf("h") == lampAt(10.5f, 9) && t.leadOf("h") == lampAt(10.5f, 8), "a detoured bus on another street blinks one corner on");
   }
 
   CHECK(dirLetter("NorthBound") == 'N' && dirLetter("westbound") == 'W' && dirLetter("") == 0 && dirLetter(nullptr) == 0, "direction letters");

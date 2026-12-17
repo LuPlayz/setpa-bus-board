@@ -172,7 +172,8 @@ class Tracker {
       }
       s.lead = -1;
       if (lamp >= 0) {
-        if (onRoute(slot, lamp, twoWayOnly)) {
+        if (!onRoute(slot, lamp)) s.lead = lampAhead(lamp, way);   // off its own line (a detour): one corner on, the way it points
+        else if (onRoute(slot, lamp, twoWayOnly)) {
           float tc = wc, tr = wr;                  // the way to look: towards the next stop, else straight on
           if (nextOk) { tc = STREET_LAMPS[v.nextLamp].col - STREET_LAMPS[lamp].col; tr = STREET_LAMPS[v.nextLamp].row - STREET_LAMPS[lamp].row; }
           float tl = std::sqrt(tc * tc + tr * tr), best = 0.5f;
