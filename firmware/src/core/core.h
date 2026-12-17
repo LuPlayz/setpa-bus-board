@@ -130,6 +130,11 @@ class Tracker {
         float dc = STREET_LAMPS[v.nextLamp].col - v.pos.c, dr = STREET_LAMPS[v.nextLamp].row - v.pos.r;
         nextOk = dc * dc + dr * dr <= LEAD_REACH * LEAD_REACH;
       }
+      if (nextOk && way) {                       // SEPTA sometimes still names a stop the bus has passed: it must not be behind the bus
+        float dc = STREET_LAMPS[v.nextLamp].col - v.pos.c, dr = STREET_LAMPS[v.nextLamp].row - v.pos.r;
+        float along = way == 'S' ? dr : way == 'N' ? -dr : way == 'E' ? dc : -dc;
+        nextOk = along > -0.6f;
+      }
       if (nextOk && lamp >= 0) {                 // a bus on the map: the stop must be further along its own street, or the next corner
         float dc = STREET_LAMPS[v.nextLamp].col - STREET_LAMPS[lamp].col, dr = STREET_LAMPS[v.nextLamp].row - STREET_LAMPS[lamp].row;
         nextOk = dc == 0 || dr == 0 || dc * dc + dr * dr <= 1.6f * 1.6f;

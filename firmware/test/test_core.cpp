@@ -168,6 +168,9 @@ int main() {
     Vehicle f{"f", 2, 'E', {2, 7}}; f.nextLamp = cornerToLamp("Morris St & 3rd St");       // on the map, but the named stop is 9 blocks on
     t.update(2, {f}, 5000);
     CHECK(t.leadOf("f") == lampAt(3, 7), "an unbelievable next stop falls back to one corner ahead");
+    Vehicle p{"p", 2, 'S', {6, 0}}; p.heading = 'S'; p.nextLamp = cornerToLamp("8th St & Catharine St");   // SEPTA names a stop the bus already passed
+    Tracker t3; t3.update(2, {p}, 1000);
+    CHECK(cornerToLamp("8th St & Catharine St") >= 0 && t3.lampOf("p") >= 0 && t3.leadOf("p") == cornerToLamp("8th St & Ellsworth St"), "a stop behind the bus is not believed");
     Vehicle g{"g", 2, 'E', {7, 9}}; g.nextLamp = cornerToLamp("Morris St & 5th St");     // detoured onto another street, two blocks from its stop
     t.update(2, {g}, 6000);
     CHECK(t.lampOf("g") == lampAt(7, 9) && t.leadOf("g") != lampAt(9, 7), "a detoured bus does not light a lamp back on its regular street");
