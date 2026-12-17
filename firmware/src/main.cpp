@@ -316,7 +316,7 @@ static void render() {
   } else {
     board::Color street[NUM_STREET];
     uint8_t dim = cfg.tailLevel;
-    if (cfg.dimPulse) dim = scale8(cfg.tailLevel, sin8(now / 8));          // one breath about every two seconds
+    if (cfg.dimPulse) dim = scale8(cfg.tailLevel, sin8(now / 16));         // one slow breath about every four seconds
     tracker.render(cfg.color, 255, dim, now, street, cfg.dimAhead);
     for (int i = 0; i < NUM_STREET; i++) setLamp(board::STREET_LAMPS[i].led, street[i]);
     for (int s = 0; s < NUM_SLOTS; s++)          // key: a route's lamp is lit only while it is on detour
@@ -395,6 +395,7 @@ void setup() {
   stateLock = xSemaphoreCreateMutex();
   FastLED.addLeds<WS2811, LED_PIN, LED_ORDER>(leds, MAX_LEDS);
   FastLED.setMaxPowerInVoltsAndMilliamps(5, 4000);
+  FastLED.setDither(DISABLE_DITHER);             // dithering flickers each colour channel separately; on dim lamps that reads as blinking hues
   LittleFS.begin(true);
   migrateSavedConfig();
   String error;
