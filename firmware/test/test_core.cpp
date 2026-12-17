@@ -190,6 +190,19 @@ int main() {
       CHECK(w.leadOf("b") == lampAt(2, 4), "a stop two corners on still blinks the very next corner");
       CHECK(w.lampOf("c") == -1 && w.leadOf("c") == lampAt(2, -6), "a bus about to enter blinks the lamp on the edge itself");
     }
+    { Tracker w;                                   // every bus on its line gets a lamp ahead, whatever SEPTA leaves out
+      Vehicle a{"a", 2, 'W', {5, 6}};                                   // 29 on Tasker: no next stop, no heading
+      Vehicle b{"b", 2, 'E', {13, 7}}; b.heading = 'E';                 // 29 at Front & Morris, about to turn north
+      Vehicle c{"c", 4, 'N', {3, 6}}; c.heading = 'N';                  // 45 at 11th & Tasker, where it bears off along Passyunk
+      Vehicle d{"d", 5, 0, {6, 3}};                                     // 47 on 8th St with nothing known at all: the street is one-way south
+      Vehicle e{"e", 6, 'N', {11, 1}};                                  // 57 on 3rd St above Washington
+      w.update(2, {a, b}, 1000); w.update(4, {c}, 1000); w.update(5, {d}, 1000); w.update(6, {e}, 1000);
+      CHECK(w.leadOf("a") == lampAt(4, 6), "29 on Tasker blinks the next corner west");
+      CHECK(w.leadOf("b") == lampAt(13, 6), "29 at Front St follows its turn");
+      CHECK(w.leadOf("c") == lampAt(4, 4), "45 follows Passyunk to 10th & Reed");
+      CHECK(w.leadOf("d") == lampAt(6, 4), "a one-way street gives the direction when SEPTA gives none");
+      CHECK(w.leadOf("e") == lampAt(11, 0), "57 northbound above Washington");
+    }
     Vehicle g{"g", 2, 'E', {7, 9}}; g.nextLamp = cornerToLamp("Morris St & 5th St");     // detoured onto another street, two blocks from its stop
     t.update(2, {g}, 6000);
     CHECK(t.lampOf("g") == lampAt(7, 9) && t.leadOf("g") != lampAt(9, 7), "a detoured bus does not light a lamp back on its regular street");

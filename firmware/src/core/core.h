@@ -100,7 +100,8 @@ inline int snapToLamp(Pt p) {
 
 // Where each route runs on the board (the lines printed on the poster), as straight stretches in street grid units.
 // twoWay marks stretches where the route's buses run both ways along the same street, so a bus lamp alone does not
-// say which way it is going; elsewhere the route is a one-way pair (7th/8th, 11th/12th, Tasker/Morris ...).
+// say which way it is going; elsewhere the route is a one-way pair (7th/8th, 11th/12th, Tasker/Morris ...) and the
+// stretch is written in the direction the buses drive it, from (c0, r0) to (c1, r1).
 struct Stretch { const char* route; float c0, r0, c1, r1; bool twoWay; };
 constexpr Stretch ROUTE_PATH[] = {
   {"4", 0, -6, 0, 17, true},
@@ -110,8 +111,8 @@ constexpr Stretch ROUTE_PATH[] = {
   {"45", 2, -6, 2, 17, false}, {"45", 2, 17, 3, 17, false}, {"45", 3, 17, 3, 6, false}, {"45", 3, 6, 4, 4, false},
   {"45", 4, 4, 3, 4, false}, {"45", 3, 4, 3, -6, false},
   {"47", 6, -6, 6, 17, false}, {"47", 6, 17, 7, 17, false}, {"47", 7, 17, 9, 17, true}, {"47", 7, 17, 7, -6, false},
-  {"57", 10, -6, 10, 0, false}, {"57", 10, 0, 11.5f, 0, false}, {"57", 11, 5, 11, -6, false},
-  {"57", 11.5f, 0, 11, 3, true}, {"57", 11, 3, 11, 5, true}, {"57", 11, 5, 10.5f, 6, true}, {"57", 10.5f, 6, 10.5f, 9, true}, {"57", 10.5f, 9, 10, 10, true},
+  {"57", 10, -6, 10, 0, false}, {"57", 10, 0, 11, 0, false}, {"57", 11, 0, 11, -6, false},
+  {"57", 11, 0, 11, 5, true}, {"57", 11, 5, 10.5f, 6, true}, {"57", 10.5f, 6, 10.5f, 9, true}, {"57", 10.5f, 9, 10, 10, true},
   {"57", 10, 10, 10, 17, false}, {"57", 10, 17, 12, 17, false}, {"57", 12, 17, 12, 11, false}, {"57", 12, 11, 10, 11, false},
   {"63", 0, 17, 13, 17, true},
   {"64", 0, 0, 13, 0, true}, {"64", 13, 0, 13, 4, true},
@@ -129,6 +130,26 @@ inline bool onRoute(uint8_t slot, int lamp, bool twoWayOnly = false) {
     if (dc * dc + dr * dr < 0.3f * 0.3f) return true;
   }
   return false;
+}
+// The way buses drive through this lamp where the route is one-way: a unit vector, or false where the route runs
+// both ways here, the lamp is off the route, or two one-way stretches cross and disagree.
+inline bool travelWay(uint8_t slot, int lamp, float& oc, float& orr) {
+  if (slot >= NUM_SLOTS || lamp < 0) return false;
+  float c = STREET_LAMPS[lamp].col, r = STREET_LAMPS[lamp].row;
+  int found = 0;
+  for (const Stretch& w : ROUTE_PATH) {
+    if (std::string(w.route) != SLOT_ROUTE[slot]) continue;
+    float vc = w.c1 - w.c0, vr = w.r1 - w.r0, len = std::sqrt(vc * vc + vr * vr), t = ((c - w.c0) * vc + (r - w.r0) * vr) / (len * len);
+    if (t < -0.02f || t > 1.02f) continue;
+    float dc = c - (w.c0 + t * vc), dr = r - (w.r0 + t * vr);
+    if (dc * dc + dr * dr >= 0.3f * 0.3f) continue;
+    if (w.twoWay) return false;
+    if (t * len > len - 0.1f) continue;            // at the very end of a stretch: the stretch that starts here decides
+    float uc = vc / len, ur = vr / len;
+    if (found && uc * oc + ur * orr < 0.9f) return false;
+    oc = uc; orr = ur; found++;
+  }
+  return found > 0;
 }
 inline bool twoWayAt(uint8_t slot, int lamp) { return onRoute(slot, lamp, true); }
 inline int lampExactly(float c, float r) {
@@ -172,16 +193,30 @@ class Tracker {
       }
       s.lead = -1;
       if (lamp >= 0) {
-        if (!onRoute(slot, lamp)) s.lead = lampAhead(lamp, way);   // off its own line (a detour): one corner on, the way it points
-        else if (onRoute(slot, lamp, twoWayOnly)) {
-          float tc = wc, tr = wr;                  // the way to look: towards the next stop, else straight on
-          if (nextOk) { tc = STREET_LAMPS[v.nextLamp].col - STREET_LAMPS[lamp].col; tr = STREET_LAMPS[v.nextLamp].row - STREET_LAMPS[lamp].row; }
-          float tl = std::sqrt(tc * tc + tr * tr), best = 0.5f;
-          for (int j = 0; tl > 0 && j < NUM_STREET; j++) {
-            if (j == lamp || !near(lamp, j) || !onRoute(slot, j)) continue;
-            float dc = STREET_LAMPS[j].col - STREET_LAMPS[lamp].col, dr = STREET_LAMPS[j].row - STREET_LAMPS[lamp].row;
-            float len = std::sqrt(dc * dc + dr * dr), score = (dc * tc + dr * tr) / (len * tl) - 0.1f * len;   // best aligned, nearer first
-            if (score > best) { best = score; s.lead = j; }
+        bool mine = onRoute(slot, lamp);
+        if (!mine || !twoWayOnly || twoWayAt(slot, lamp)) {
+          // Which way is "ahead"? Tried in turn until one of them finds a corner:
+          //   1. towards SEPTA's next stop   2. the way the route runs here, where it is one-way
+          //   3. the way the bus points      4. SEPTA's label for the trip (northbound ...)
+          // A bus on its own line only looks along that line; a detoured bus may take any lamp.
+          float hint[4][2]; int hints = 0;
+          auto add = [&](float c, float r) { if (c != 0 || r != 0) { hint[hints][0] = c; hint[hints][1] = r; hints++; } };
+          if (mine ? nextOk : (v.nextLamp >= 0 && v.nextLamp != lamp))
+            add(STREET_LAMPS[v.nextLamp].col - STREET_LAMPS[lamp].col, STREET_LAMPS[v.nextLamp].row - STREET_LAMPS[lamp].row);
+          float oc = 0, orr = 0;
+          if (travelWay(slot, lamp, oc, orr)) add(oc, orr);
+          add(wc, wr);
+          add(v.dir == 'E' ? 1 : v.dir == 'W' ? -1 : 0, v.dir == 'S' ? 1 : v.dir == 'N' ? -1 : 0);
+          for (int h = 0; h < hints && s.lead < 0; h++) {
+            float tc = hint[h][0], tr = hint[h][1], tl = std::sqrt(tc * tc + tr * tr), best = 0.4f;
+            for (int j = 0; j < NUM_STREET; j++) {
+              if (j == lamp || (mine && !onRoute(slot, j))) continue;
+              float dc = STREET_LAMPS[j].col - STREET_LAMPS[lamp].col, dr = STREET_LAMPS[j].row - STREET_LAMPS[lamp].row;
+              float len = std::sqrt(dc * dc + dr * dr);
+              if (len > (mine ? 2.3f : 1.6f)) continue;       // along its own line a diagonal can skip a row (Passyunk between 11th and 10th)
+              float score = (dc * tc + dr * tr) / (len * tl) - 0.1f * len;   // best aligned, nearer first
+              if (score > best) { best = score; s.lead = j; }
+            }
           }
         }
       } else if (nextOk) {

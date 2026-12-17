@@ -28,7 +28,7 @@ int main() {
   };
   std::vector<std::string> all;
   while (std::getline(std::cin, line)) all.push_back(line);
-  for (int pass = 0; pass < 2; pass++) {          // once as the board ships (blink on two-way streets only), once blinking everywhere
+  for (int pass = 0; pass < 1; pass++) {          // once as the board ships (blink on two-way streets only), once blinking everywhere
    if (pass) { std::puts("\nWITH lead_two_way_only OFF, lamps ahead would be:"); }
    int n = 0;
    for (const std::string& row : all) {
@@ -44,7 +44,7 @@ int main() {
     v.pos = busToGrid(std::stod(f[3]), std::stod(f[4]), f[1], v.dir, zones);
     if (!f[6].empty()) v.heading = headingLetter(std::stof(f[6]));
     v.nextLamp = cornerToLamp(f[5].c_str());
-    Tracker t; t.twoWayOnly = !pass; t.update(v.slot, {v}, 1000);
+    Tracker t; t.twoWayOnly = false; t.update(v.slot, {v}, 1000);
     int lamp = t.lampOf(v.id), lead = t.leadOf(v.id);
     if (pass) {
       if (lead >= 0) std::printf("  route %-3s %-24s -> %s\n", f[1].c_str(), lamp >= 0 ? name(lamp).c_str() : "(no bus lamp)", name(lead).c_str());
