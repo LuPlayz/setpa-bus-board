@@ -119,7 +119,18 @@ constexpr Stretch ROUTE_PATH[] = {
   {"79", 0, 11, 13, 11, true},
 };
 // Is this lamp on the route's printed line? With twoWayOnly, only on a stretch where it runs both ways.
+inline bool onRouteSlow(uint8_t slot, int lamp, bool twoWayOnly);
+// Looked up thousands of times per update, so worked out once and kept: bit 0 = on the route, bit 1 = on a two-way stretch.
 inline bool onRoute(uint8_t slot, int lamp, bool twoWayOnly = false) {
+  struct Table { uint8_t bits[NUM_SLOTS][NUM_STREET]; Table() {
+    for (int s = 0; s < NUM_SLOTS; s++) for (int l = 0; l < NUM_STREET; l++)
+      bits[s][l] = (onRouteSlow(s, l, false) ? 1 : 0) | (onRouteSlow(s, l, true) ? 2 : 0);
+  } };
+  static const Table table;
+  if (slot >= NUM_SLOTS || lamp < 0 || lamp >= NUM_STREET) return false;
+  return table.bits[slot][lamp] & (twoWayOnly ? 2 : 1);
+}
+inline bool onRouteSlow(uint8_t slot, int lamp, bool twoWayOnly) {
   if (slot >= NUM_SLOTS || lamp < 0) return false;
   float c = STREET_LAMPS[lamp].col, r = STREET_LAMPS[lamp].row;
   for (const Stretch& w : ROUTE_PATH) {

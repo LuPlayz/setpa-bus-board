@@ -323,7 +323,8 @@ static void setRaw(uint16_t lamp, board::Color c) { leds[physical[lamp]] = crgb(
 static void setLamp(uint16_t lamp, board::Color c) { setRaw(lamp, board::scale(c, cfg.brightness)); }
 
 static void render() {
-  uint32_t now = millis();
+  Guard g;                                       // take the lock first: the time must be read after any update that was in progress,
+  uint32_t now = millis();                       // or "time since the last good answer" comes out negative and the board blanks for a frame
   fill_solid(leds, MAX_LEDS, CRGB::Black);
 
   if (now < testUntilMs) {                       // wiring check: every lamp dim, one bright lamp running down the chain
@@ -332,8 +333,7 @@ static void render() {
     return;
   }
 
-  Guard g;
-  bool stale = !everOk || now - lastOkMs > 120000u;
+  bool stale = !everOk || (now > lastOkMs && now - lastOkMs > 120000u);
   if (stale) {                                   // no live data: show no buses, pulse the home lamp
     uint8_t level = 70 + (sin8(now / 12) >> 1);
     setLamp(board::STREET_LAMPS[board::HOME_STREET_INDEX].led, board::scale(AMBER, level));
