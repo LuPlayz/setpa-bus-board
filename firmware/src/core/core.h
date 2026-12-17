@@ -98,6 +98,8 @@ inline int snapToLamp(Pt p) {
 
 // ---------- tracker: lamps and tails ----------
 
+constexpr float LEAD_REACH = 3.5f;   // blocks; how far ahead of a bus its dim lamp may be
+
 struct Vehicle {
   std::string id;
   uint8_t slot;                  // route's key slot (index into the colour table)
@@ -121,7 +123,14 @@ class Tracker {
       }
       // The lamp ahead: SEPTA's next stop when it is a corner on the board, otherwise one corner on in the way the bus points.
       char way = v.heading ? v.heading : v.dir;
-      s.lead = v.nextLamp >= 0 && v.nextLamp != lamp ? v.nextLamp : (lamp >= 0 ? lampAhead(lamp, way) : -1);
+      // A next stop more than a few blocks from the bus is not believed: on a detour SEPTA keeps naming the
+      // regular stop the bus is skipping, which would leave a lone lamp lit far from any bus.
+      bool nextOk = v.nextLamp >= 0 && v.nextLamp != lamp;
+      if (nextOk) {
+        float dc = STREET_LAMPS[v.nextLamp].col - v.pos.c, dr = STREET_LAMPS[v.nextLamp].row - v.pos.r;
+        nextOk = dc * dc + dr * dr <= LEAD_REACH * LEAD_REACH;
+      }
+      s.lead = nextOk ? v.nextLamp : (lamp >= 0 ? lampAhead(lamp, way) : -1);
       s.slot = slot; s.lastMs = nowMs;
     }
     for (auto it = seen_.begin(); it != seen_.end();)

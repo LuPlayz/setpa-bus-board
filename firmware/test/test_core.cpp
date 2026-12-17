@@ -156,6 +156,12 @@ int main() {
     t.update(2, {c}, 3000);
     CHECK(t.lampOf("c") == -1 && t.leadOf("c") == lampAt(0, 7), "a bus about to enter shows its dim lamp at the edge");
     CHECK(t.onBoard() == 0 && t.count() == 1, "on-map count");
+    Vehicle e{"e", 2, 'E', {-9, 2}}; e.nextLamp = cornerToLamp("Morris St & Broad St");    // detoured, far from the stop SEPTA names
+    t.update(2, {e}, 4000);
+    CHECK(t.lampOf("e") == -1 && t.leadOf("e") == -1, "a far-off bus lights nothing");
+    Vehicle f{"f", 2, 'E', {2, 7}}; f.nextLamp = cornerToLamp("Morris St & 3rd St");       // on the map, but the named stop is 9 blocks on
+    t.update(2, {f}, 5000);
+    CHECK(t.leadOf("f") == lampAt(3, 7), "an unbelievable next stop falls back to one corner ahead");
   }
 
   CHECK(dirLetter("NorthBound") == 'N' && dirLetter("westbound") == 'W' && dirLetter("") == 0 && dirLetter(nullptr) == 0, "direction letters");
