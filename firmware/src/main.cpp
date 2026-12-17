@@ -38,6 +38,7 @@ struct Config {
   uint8_t brightness = 140, tailLevel = 28;
   uint16_t fetchSeconds = 30;
   bool autoUpdate = true;                        // install new software from UPDATE_BASE by itself
+  bool dimPulse = true;                          // the dim lamp breathes from off up to tail_level, so it cannot be mistaken for a bus
   bool dimAhead = true;                          // dim lamp shows the corner ahead of each bus (true) or the one behind (false)
   String routeId[NUM_SLOTS];
   board::Color color[NUM_SLOTS] = {};
@@ -85,6 +86,7 @@ static bool applyConfig(const String& json, String& error) {
   c.tailLevel = doc["tail_level"] | 28;
   c.fetchSeconds = max(2 * NUM_SLOTS, int(doc["fetch_seconds"] | 30));   // at most one request to SEPTA every 2 seconds
   c.autoUpdate = doc["auto_update"] | true;
+  c.dimPulse = doc["dim_pulse"] | true;
   c.dimAhead = strcmp(doc["dim_lamp"] | "ahead", "behind") != 0;
   // Each route's detour lamp sits beside its printed number in the key, so routes go by number, not by order.
   for (int s = 0; s < NUM_SLOTS; s++) c.color[s] = {255, 255, 255};
@@ -313,7 +315,9 @@ static void render() {
     setLamp(board::STREET_LAMPS[board::HOME_STREET_INDEX].led, board::scale(AMBER, level));
   } else {
     board::Color street[NUM_STREET];
-    tracker.render(cfg.color, 255, cfg.tailLevel, now, street, cfg.dimAhead);
+    uint8_t dim = cfg.tailLevel;
+    if (cfg.dimPulse) dim = scale8(cfg.tailLevel, sin8(now / 8));          // one breath about every two seconds
+    tracker.render(cfg.color, 255, dim, now, street, cfg.dimAhead);
     for (int i = 0; i < NUM_STREET; i++) setLamp(board::STREET_LAMPS[i].led, street[i]);
     for (int s = 0; s < NUM_SLOTS; s++)          // key: a route's lamp is lit only while it is on detour
       if (cfg.routeId[s].length() && detour[s]) setLamp(board::DETOUR_LED[s], AMBER);
@@ -435,7 +439,7 @@ void loop() {
     return;
   }
   updateShown = false;
-  if (now - lastRenderMs >= 200) {
+  if (now - lastRenderMs >= 40) {                // 25 times a second, so the breathing lamps move smoothly
     lastRenderMs = now;
     render();
     FastLED.setBrightness(cfg.brightness);

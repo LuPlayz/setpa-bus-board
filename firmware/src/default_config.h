@@ -4,9 +4,10 @@
 #pragma once
 static const char DEFAULT_CONFIG[] = R"json({
   "brightness": 140,
-  "tail_level": 8,
+  "tail_level": 24,
   "fetch_seconds": 30,
   "dim_lamp": "ahead",
+  "dim_pulse": true,
   "auto_update": true,
   "layout_rev": 3,
   "hidden_before": [0, 0, 0, 92, 124, 124, 191, 195, 211, 211, 211, 212, 213, 214, 215, 217, 218, 219, 220],
