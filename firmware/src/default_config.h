@@ -10,7 +10,7 @@ static const char DEFAULT_CONFIG[] = R"json({
   "fetch_seconds": 30,
   "dim_lamp": "ahead",
   "dim_pulse": true,
-  "lead_two_way_only": true,
+  "lead_two_way_only": false,
   "auto_update": true,
   "layout_rev": 3,
   "hidden_before": [0, 0, 0, 92, 124, 124, 191, 195, 211, 211, 211, 212, 213, 214, 215, 217, 218, 219, 220],
