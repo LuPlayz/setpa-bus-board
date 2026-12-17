@@ -70,6 +70,7 @@ Everything is on the settings page as one block of settings:
 - `lead_two_way_only` (default false): when true, the blinking lamp ahead of a bus shows only where its route runs both ways on one street (Broad, Moyamensing, Washington, Snyder, Oregon, Front), and at the map edge for a bus about to enter.
 - `led_driver`: `auto`, `rmt`, `spi` or `i2s`. Which of the lamp library's signal drivers sends data to the lamps. Try another if lamps flash stray colours; the status page lists what is available.
 - `blink_level` (0–255, as a share of a bus lamp) and `blink_ms`: the lamp ahead of a bus blinks on for `blink_ms` and off for `blink_ms`. `"dim_pulse": false` keeps it steady at `tail_level` instead.
+- `blink_offset` (default false): when true, each bus's lamp ahead blinks on its own beat, so the lamps twinkle instead of blinking together.
 
 ## Updates over Wi-Fi
 

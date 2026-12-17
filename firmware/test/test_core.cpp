@@ -149,6 +149,12 @@ int main() {
     CHECK(out[lampAt(7, 7)].r == 255 && out[lampAt(8, 7)].r == 30 && out[lampAt(6, 7)].r == 0, "dim lamp ahead, none behind");
     t.render(colors, 255, 30, 1000, out, false);
     CHECK(out[lampAt(6, 7)].r == 30 && out[lampAt(8, 7)].r == 0, "dim lamp behind when asked");
+    int lit = 0, busLit = 0;                              // own-beat blink: on half the time, bus lamp never blinks
+    for (uint32_t ms = 5000; ms < 7000; ms += 100) {
+      t.render(colors, 255, 30, ms, out, true, 1000);
+      lit += out[lampAt(8, 7)].r == 30; busLit += out[lampAt(7, 7)].r == 255;
+    }
+    CHECK(lit == 10 && busLit == 20, "own-beat blink is on half the time (%d of 20), bus steady (%d)", lit, busLit);
     Vehicle b{"b", 2, 'E', {8, 7}};                        // no next stop given: one corner on, by direction
     t.update(2, {b}, 2000);
     CHECK(t.leadOf("b") == lampAt(9, 7), "lead lamp by heading");

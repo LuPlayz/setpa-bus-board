@@ -40,6 +40,7 @@ struct Config {
   String ledDriver = "auto";                      // which of the lamp library's signal drivers to use: auto, rmt, spi or i2s
   uint16_t fetchSeconds = 30;
   bool autoUpdate = true;                        // install new software from UPDATE_BASE by itself
+  bool blinkOffset = false;                      // each bus's lamp ahead blinks on its own beat instead of all together
   bool dimPulse = true;                          // the dim lamp breathes from off up to tail_level, so it cannot be mistaken for a bus
   bool dimAhead = true;                          // dim lamp shows the corner ahead of each bus (true) or the one behind (false)
   String routeId[NUM_SLOTS];
@@ -92,6 +93,7 @@ static bool applyConfig(const String& json, String& error) {
   c.fetchSeconds = max(2 * NUM_SLOTS, int(doc["fetch_seconds"] | 30));   // at most one request to SEPTA every 2 seconds
   c.autoUpdate = doc["auto_update"] | true;
   c.dimPulse = doc["dim_pulse"] | true;
+  c.blinkOffset = doc["blink_offset"] | false;
   c.ledDriver = String(doc["led_driver"] | "auto"); c.ledDriver.toLowerCase();
   tracker.twoWayOnly = doc["lead_two_way_only"] | false;
   c.dimAhead = strcmp(doc["dim_lamp"] | "ahead", "behind") != 0;
@@ -341,8 +343,9 @@ static void render() {
     board::Color street[NUM_STREET];
     uint8_t dim = scale8(cfg.brightness, cfg.tailLevel);
     if (cfg.dimPulse)                            // a slow steady blink: on for blink_ms, off for blink_ms
-      dim = (now / cfg.blinkMs) % 2 ? 0 : scale8(cfg.brightness, cfg.blinkLevel);
-    tracker.render(cfg.color, cfg.brightness, dim, now, street, cfg.dimAhead);
+      dim = !cfg.blinkOffset && (now / cfg.blinkMs) % 2 ? 0 : scale8(cfg.brightness, cfg.blinkLevel);
+    tracker.render(cfg.color, cfg.brightness, dim, now, street, cfg.dimAhead,
+                   cfg.dimPulse && cfg.blinkOffset ? cfg.blinkMs : 0);
     for (int i = 0; i < NUM_STREET; i++) setRaw(board::STREET_LAMPS[i].led, street[i]);
     for (int s = 0; s < NUM_SLOTS; s++)          // key: a route's lamp is lit only while it is on detour
       if (cfg.routeId[s].length() && detour[s]) setLamp(board::DETOUR_LED[s], AMBER);

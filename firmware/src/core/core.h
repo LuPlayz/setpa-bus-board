@@ -6,6 +6,7 @@
 #pragma once
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <string>
@@ -256,16 +257,23 @@ class Tracker {
 
   // Colour for every street lamp. Two buses on one lamp take turns, one second each.
   // The dim lamp is the corner behind each bus, or with ahead = true the corner it is heading for.
-  void render(const Color* slotColor, uint8_t busLevel, uint8_t tailLevel, uint32_t nowMs, Color* out, bool ahead = false) const {
+  // With ownBlinkMs above zero the dim lamp blinks on and off for that long, each bus on its own beat, so the
+  // lamps twinkle rather than blink together.
+  void render(const Color* slotColor, uint8_t busLevel, uint8_t tailLevel, uint32_t nowMs, Color* out, bool ahead = false,
+              uint16_t ownBlinkMs = 0) const {
     uint8_t nBus[NUM_STREET] = {0}, pick[NUM_STREET];
     int8_t tail[NUM_STREET];
+    bool dark[NUM_STREET] = {false};
     for (int i = 0; i < NUM_STREET; i++) { tail[i] = -1; pick[i] = 0; }
     uint32_t turn = nowMs / 1000;
     for (const auto& kv : seen_) {
       const Seen& s = kv.second;
       if (s.lamp >= 0) nBus[s.lamp]++;
       int16_t dim = ahead ? s.lead : s.tail;
-      if (dim >= 0 && tail[dim] < 0) tail[dim] = s.slot;
+      if (dim >= 0 && tail[dim] < 0) {
+        tail[dim] = s.slot;
+        if (ownBlinkMs) dark[dim] = ((nowMs + std::hash<std::string>()(kv.first) % (2u * ownBlinkMs)) / ownBlinkMs) % 2;
+      }
     }
     uint8_t idx[NUM_STREET] = {0};
     for (const auto& kv : seen_) {
@@ -275,7 +283,7 @@ class Tracker {
     }
     for (int i = 0; i < NUM_STREET; i++) {
       if (nBus[i]) out[i] = scale(slotColor[pick[i]], busLevel);
-      else if (tail[i] >= 0) out[i] = scale(slotColor[tail[i]], tailLevel);
+      else if (tail[i] >= 0 && !dark[i]) out[i] = scale(slotColor[tail[i]], tailLevel);
       else out[i] = {0, 0, 0};
     }
   }
