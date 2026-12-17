@@ -35,7 +35,7 @@ static const board::Color AMBER = {255, 100, 0};
 static const char* UPDATE_BASE = "https://raw.githubusercontent.com/LuPlayz/setpa-bus-board/main/firmware/release/";
 
 struct Config {
-  uint8_t brightness = 140, tailLevel = 28;
+  uint8_t brightness = 140, tailLevel = 28, leadPeak = 128;
   uint16_t fetchSeconds = 30;
   bool autoUpdate = true;                        // install new software from UPDATE_BASE by itself
   bool dimPulse = true;                          // the dim lamp breathes from off up to tail_level, so it cannot be mistaken for a bus
@@ -84,6 +84,7 @@ static bool applyConfig(const String& json, String& error) {
   Config c;
   c.brightness = doc["brightness"] | 140;
   c.tailLevel = doc["tail_level"] | 28;
+  c.leadPeak = doc["lead_peak"] | 128;
   c.fetchSeconds = max(2 * NUM_SLOTS, int(doc["fetch_seconds"] | 30));   // at most one request to SEPTA every 2 seconds
   c.autoUpdate = doc["auto_update"] | true;
   c.dimPulse = doc["dim_pulse"] | true;
@@ -296,7 +297,9 @@ static void fetchTask(void*) {
 // ---------- lamps ----------
 
 static CRGB crgb(board::Color c) { return CRGB(c.r, c.g, c.b); }
-static void setLamp(uint16_t lamp, board::Color c) { leds[physical[lamp]] = crgb(c); }
+// Brightness is applied here, once, rather than by FastLED on top: two rounds of scaling made dim colours drift.
+static void setRaw(uint16_t lamp, board::Color c) { leds[physical[lamp]] = crgb(c); }
+static void setLamp(uint16_t lamp, board::Color c) { setRaw(lamp, board::scale(c, cfg.brightness)); }
 
 static void render() {
   uint32_t now = millis();
@@ -315,13 +318,14 @@ static void render() {
     setLamp(board::STREET_LAMPS[board::HOME_STREET_INDEX].led, board::scale(AMBER, level));
   } else {
     board::Color street[NUM_STREET];
-    uint8_t dim = cfg.tailLevel;
-    if (cfg.dimPulse) {                          // one slow breath about every four seconds, from a tenth of the level up to all of it
-      uint8_t low = max(1, cfg.tailLevel / 10);
-      dim = low + scale8(cfg.tailLevel - low, sin8(now / 16));
+    uint8_t dim = scale8(cfg.brightness, cfg.tailLevel);
+    if (cfg.dimPulse) {                          // one slow breath every four seconds, between a tenth of a bus lamp and lead_peak
+      uint16_t low = max(4, cfg.brightness / 10), high = max<uint16_t>(low, scale8(cfg.brightness, cfg.leadPeak));
+      uint32_t t = now % 4096; if (t > 2047) t = 4095 - t;
+      dim = low + (high - low) * t / 2047;
     }
-    tracker.render(cfg.color, 255, dim, now, street, cfg.dimAhead);
-    for (int i = 0; i < NUM_STREET; i++) setLamp(board::STREET_LAMPS[i].led, street[i]);
+    tracker.render(cfg.color, cfg.brightness, dim, now, street, cfg.dimAhead);
+    for (int i = 0; i < NUM_STREET; i++) setRaw(board::STREET_LAMPS[i].led, street[i]);
     for (int s = 0; s < NUM_SLOTS; s++)          // key: a route's lamp is lit only while it is on detour
       if (cfg.routeId[s].length() && detour[s]) setLamp(board::DETOUR_LED[s], AMBER);
   }
@@ -403,7 +407,7 @@ void setup() {
   migrateSavedConfig();
   String error;
   if (!applyConfig(readConfigFile(), error)) applyConfig(String(DEFAULT_CONFIG), error);
-  FastLED.setBrightness(cfg.brightness);
+  FastLED.setBrightness(255);
   setLamp(board::STREET_LAMPS[board::HOME_STREET_INDEX].led, {0, 0, 120});   // blue home lamp: waiting for Wi-Fi
   FastLED.show();
 
@@ -446,7 +450,7 @@ void loop() {
   if (now - lastRenderMs >= 40) {                // 25 times a second, so the breathing lamps move smoothly
     lastRenderMs = now;
     render();
-    FastLED.setBrightness(cfg.brightness);
+    FastLED.setBrightness(255);
     FastLED.show();
   }
 

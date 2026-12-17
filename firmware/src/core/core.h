@@ -18,7 +18,7 @@ struct Pt { float c, r; };             // street grid: column (Broad=0..Front=13
 struct Color { uint8_t r, g, b; };
 
 inline Color scale(Color x, uint8_t level) {   // level 0..255
-  return {uint8_t(x.r * level / 255), uint8_t(x.g * level / 255), uint8_t(x.b * level / 255)};
+  return {uint8_t((x.r * level + 127) / 255), uint8_t((x.g * level + 127) / 255), uint8_t((x.b * level + 127) / 255)};   // rounded, so dim colours keep their hue
 }
 
 // ---------- position -> grid ----------
