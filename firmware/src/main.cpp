@@ -90,7 +90,7 @@ static bool applyConfig(const String& json, String& error) {
   c.fetchSeconds = max(2 * NUM_SLOTS, int(doc["fetch_seconds"] | 30));   // at most one request to SEPTA every 2 seconds
   c.autoUpdate = doc["auto_update"] | true;
   c.dimPulse = doc["dim_pulse"] | true;
-  tracker.twoWayOnly = doc["lead_two_way_only"] | false;
+  tracker.twoWayOnly = doc["lead_two_way_only"] | true;
   c.dimAhead = strcmp(doc["dim_lamp"] | "ahead", "behind") != 0;
   // Each route's detour lamp sits beside its printed number in the key, so routes go by number, not by order.
   for (int s = 0; s < NUM_SLOTS; s++) c.color[s] = {255, 255, 255};

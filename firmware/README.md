@@ -67,7 +67,7 @@ Everything is on the settings page as one block of settings:
 - `zones`: corrections for streets that position alone cannot tell apart
   (Washington vs Ellsworth, Moyamensing vs 3rd and 4th).
 - `brightness`, `tail_level`, `fetch_seconds` (20 or more).
-- `lead_two_way_only` (default false): when true, the blinking lamp ahead of a bus shows only where its route runs both ways on one street (Broad, Moyamensing, Washington, Snyder, Oregon, Front), and at the map edge for a bus about to enter.
+- `lead_two_way_only` (default true): the blinking lamp ahead of a bus shows only where its route runs both ways on one street (Broad, Moyamensing, Washington, Snyder, Oregon, Front), and at the map edge for a bus about to enter.
 - `blink_level` (0–255, as a share of a bus lamp) and `blink_ms`: the lamp ahead of a bus blinks on for `blink_ms` and off for `blink_ms`. `"dim_pulse": false` keeps it steady at `tail_level` instead.
 
 ## Updates over Wi-Fi
