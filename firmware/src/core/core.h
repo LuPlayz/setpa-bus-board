@@ -189,7 +189,8 @@ class Tracker {
       int lamp = snapToLamp(v.pos);
       Seen& s = seen_[v.id];
       if (s.lamp != lamp) {
-        if (s.lamp >= 0 && lamp >= 0 && near(s.lamp, lamp)) s.tail = s.lamp;   // the corner it just left
+        s.from = s.lamp >= 0 && lamp >= 0 && near(s.lamp, lamp) ? s.lamp : -1;  // the corner it was seen leaving, if any
+        if (s.from >= 0) s.tail = s.lamp;   // the corner it just left
         else s.tail = lamp >= 0 ? lampBehind(lamp, v.heading ? v.heading : v.dir) : -1;               // first sighting: infer from heading
         s.lamp = lamp;
       }
@@ -210,15 +211,26 @@ class Tracker {
           // Which way is "ahead"? Tried in turn until one of them finds a corner:
           //   1. towards SEPTA's next stop   2. the way the route runs here, where it is one-way
           //   3. the way the bus points      4. SEPTA's label for the trip (northbound ...)
+          //   5. the way it was last seen moving   6. a next stop that looked to be behind it
           // A bus on its own line only looks along that line; a detoured bus may take any lamp.
-          float hint[4][2]; int hints = 0;
+          float hint[6][2]; int hints = 0;
           auto add = [&](float c, float r) { if (c != 0 || r != 0) { hint[hints][0] = c; hint[hints][1] = r; hints++; } };
-          if (mine ? nextOk : (v.nextLamp >= 0 && v.nextLamp != lamp))
-            add(STREET_LAMPS[v.nextLamp].col - STREET_LAMPS[lamp].col, STREET_LAMPS[v.nextLamp].row - STREET_LAMPS[lamp].row);
+          // SEPTA's next stop often lags a corner behind the bus. A stop back where the bus came from, or behind the
+          // way it points, is not ahead of it, so it is ignored and the bus is taken to carry on the way it was moving.
+          float mc = 0, mr = 0, bc = 0, br = 0;
+          if (s.from >= 0) { mc = STREET_LAMPS[lamp].col - STREET_LAMPS[s.from].col; mr = STREET_LAMPS[lamp].row - STREET_LAMPS[s.from].row; }
+          if (mine ? nextOk : (v.nextLamp >= 0 && v.nextLamp != lamp)) {
+            float nc = STREET_LAMPS[v.nextLamp].col - STREET_LAMPS[lamp].col, nr = STREET_LAMPS[v.nextLamp].row - STREET_LAMPS[lamp].row;
+            float nl = std::sqrt(nc * nc + nr * nr), ml = std::sqrt(mc * mc + mr * mr);
+            bool back = mine && ((ml > 0 && (nc * mc + nr * mr) / (nl * ml) < -0.5f) || (way && (nc * wc + nr * wr) / nl < -0.5f));
+            if (!back) add(nc, nr); else { bc = nc; br = nr; }
+          }
           float oc = 0, orr = 0;
           if (travelWay(slot, lamp, oc, orr)) add(oc, orr);
           add(wc, wr);
           add(v.dir == 'E' ? 1 : v.dir == 'W' ? -1 : 0, v.dir == 'S' ? 1 : v.dir == 'N' ? -1 : 0);
+          if (mine) add(mc, mr);
+          add(bc, br);                                       // last resort: a bus at the end of its line does turn back
           for (int h = 0; h < hints && s.lead < 0; h++) {
             float tc = hint[h][0], tr = hint[h][1], tl = std::sqrt(tc * tc + tr * tr), best = 0.4f;
             for (int j = 0; j < NUM_STREET; j++) {
@@ -293,7 +305,7 @@ class Tracker {
   int leadOf(const std::string& id) const { auto it = seen_.find(id); return it == seen_.end() ? -1 : it->second.lead; }
 
  private:
-  struct Seen { int16_t lamp = -1, tail = -1, lead = -1; uint8_t slot = 0; uint32_t lastMs = 0; };
+  struct Seen { int16_t lamp = -1, tail = -1, lead = -1, from = -1; uint8_t slot = 0; uint32_t lastMs = 0; };
   std::map<std::string, Seen> seen_;
 
   static bool near(int a, int b) {

@@ -219,6 +219,20 @@ int main() {
 
   CHECK(dirLetter("NorthBound") == 'N' && dirLetter("westbound") == 'W' && dirLetter("") == 0 && dirLetter(nullptr) == 0, "direction letters");
 
+  {  // From a recording of live buses: SEPTA's next stop lagging a corner behind the bus must not put the blink behind it.
+    int slot40 = 0, slot47 = 0;
+    for (int k = 0; k < NUM_SLOTS; k++) { if (std::string(SLOT_ROUTE[k]) == "40") slot40 = k; if (std::string(SLOT_ROUTE[k]) == "47") slot47 = k; }
+    Tracker t; Vehicle v{"x", (uint8_t)slot40, 'E', {9.53f, -6.07f}}; v.heading = 'E'; v.nextLamp = cornerToLamp("South St & 5th St");
+    t.update(slot40, {v}, 1000);
+    CHECK(t.lampOf("x") == lampAt(10, -6) && t.leadOf("x") == lampAt(11, -6), "40 eastbound past 5th: blink is 3rd, not 5th behind it");
+    Tracker u; Vehicle w{"y", (uint8_t)slot47, 'S', {6.0f, 16.96f}}; w.heading = 'S';     // heading is stale too: it is driving east on Oregon
+    u.update(slot47, {w}, 1000);
+    w.pos = {6.84f, 16.96f}; w.nextLamp = cornerToLamp("8th St & Oregon Av"); u.update(slot47, {w}, 2000);
+    CHECK(u.lampOf("y") == lampAt(7, 17) && u.leadOf("y") == lampAt(8, 17), "47 moving east on Oregon: blink is 6th, not 8th where it came from");
+    w.pos = {7.79f, 16.96f}; w.nextLamp = cornerToLamp("Oregon Av & 7th St - FS"); u.update(slot47, {w}, 3000);
+    w.pos = {8.82f, 16.99f}; u.update(slot47, {w}, 4000);
+    CHECK(u.lampOf("y") == lampAt(9, 17) && u.leadOf("y") == lampAt(8, 17), "47 at the end of its line on Oregon: blink turns back to 6th");
+  }
   std::printf(failures ? "\n%d check(s) failed\n" : "all checks passed\n", failures);
   return failures ? 1 : 0;
 }
